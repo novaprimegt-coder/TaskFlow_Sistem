@@ -28,8 +28,10 @@ async function request(path,payload){
    mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
    signal:ctl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
    ...(payload===undefined?{}:{body:JSON.stringify(payload)})});
-  const data=await response.json().catch(()=>({}));
+  const data=await response.json().catch(()=>null);
+  if(user()?.uid!==uidNow)throw Error('ACCOUNT_CHANGED');
   if(!response.ok)throw Error(data?.error||'SERVICE_UNAVAILABLE');
+  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('INVALID_RESPONSE');
   return data;
  }finally{clearTimeout(t)}
 }
@@ -56,6 +58,12 @@ function build(){
  $('tfAudSave').addEventListener('click',()=>void save());
  $('tfAudForget').addEventListener('click',()=>void forget());
 }
+function clearAccountControls(){
+ for(const id of ['tfAudActive','tfAudArea']){const el=$(id);if(el){el.checked=false;el.disabled=true}}
+ for(const id of ['tfAudCountry','tfAudRegion']){const el=$(id);if(el)el.value=''}
+ if($('tfAudFields'))$('tfAudFields').hidden=true;
+ if($('tfAudSave'))$('tfAudSave').disabled=true;
+}
 function paint(v){
  build();if(!$('tfAudActive'))return;
  const previousEnabled=enabled;
@@ -73,11 +81,11 @@ function paint(v){
 }
 async function load(){
  const nowUid=user()?.uid||'';
- if(!nowUid){uid='';enabled=false;eligible=false;loaded=false;session='';lastSent=0;return}
+ if(!nowUid){uid='';enabled=false;eligible=false;loaded=false;session='';lastSent=0;clearAccountControls();return}
  if(pending)return;
  uid=nowUid;pending=true;
  try{const v=await request('profile');if(user()?.uid!==nowUid)return;paint(v);loaded=true}
- catch{enabled=false;eligible=false;loaded=false;notice('No se confirmaron los permisos. La medición permanece desactivada.',true)}
+ catch{enabled=false;eligible=false;loaded=false;clearAccountControls();notice('No se confirmaron los permisos. La medición permanece desactivada.',true)}
  finally{
   pending=false;
   // Si cambió la cuenta durante la petición, releer inmediatamente la nueva.
@@ -85,10 +93,11 @@ async function load(){
  }
 }
 function buttons(disabled){
- for(const id of ['tfAudSave','tfAudForget'])if($(id))$(id).disabled=disabled;
+ if($('tfAudSave'))$('tfAudSave').disabled=disabled||!loaded||!eligible||user()?.uid!==uid;
+ if($('tfAudForget'))$('tfAudForget').disabled=disabled||!user()?.uid;
 }
 async function save(){
- if(!loaded||!eligible||busy)return notice('Es necesario confirmar una cuenta adulta.',true);
+ if(!loaded||!eligible||busy||user()?.uid!==uid)return notice('Es necesario confirmar una cuenta adulta.',true);
  const country=String($('tfAudCountry').value||'').trim().toUpperCase();
  const region=String($('tfAudRegion').value||'').normalize('NFC').trim().replace(/\s+/g,' ');
  const areaConsent=$('tfAudArea').checked,activityConsent=$('tfAudActive').checked;
@@ -140,9 +149,10 @@ function start(){
   lastHiddenAt=0;lastInput=Date.now()
  });
  document.addEventListener('taskflow:firebase-auth-changed',()=>{
-  enabled=false;eligible=false;loaded=false;uid='';session='';lastSent=0;void load()
+  enabled=false;eligible=false;loaded=false;uid='';session='';lastSent=0;clearAccountControls();void load()
  });
  document.addEventListener('taskflow:ads-profile-updated',()=>{if(user())void load()});
+ window.addEventListener('online',()=>{if(user()&&!loaded&&!pending)void load()});
  document.addEventListener('click',e=>{
   if(e.target?.closest?.('#tfProfileButton'))setTimeout(()=>{build();void load()},70)
  },true);

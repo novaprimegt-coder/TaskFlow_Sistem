@@ -187,3 +187,6 @@ jobs:
 
       - name: Verificar cinco rutinas, cronómetros y cierre seguro
         run: node tests/taskflow-protocols-v192.test.mjs
+
+      - name: Verificar consentimiento publicitario y estabilidad de caché
+        run: node --test tests/taskflow-ads-audience-v190.test.mjs tests/taskflow-stability-v196.test.mjs
