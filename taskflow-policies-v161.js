@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 if (window.TaskFlowPoliciesV161) return;
-const VERSION = '2026-11-19.v163';
+const VERSION = '2026-12-08.v203';
 const STORAGE_KEY = 'taskflow_policy_acceptance';
 const policyMarkup = `<section class="policy-page" id="policyPage" aria-hidden="true" aria-label="Políticas de TaskFlow">
         <header class="policy-page-bar">
@@ -84,7 +84,7 @@ const policyMarkup = `<section class="policy-page" id="policyPage" aria-hidden="
                             <li>Puntos, EXP, niveles, rangos, rachas, penalizaciones y recompensas.</li>
                             <li>Estado de la misión económica diaria de Q100 y progreso del ciclo de la tienda.</li>
                             <li>Preferencias y otros datos necesarios para conservar el progreso personal.</li>
-                            <li>Si creas una cuenta: edad declarada por ti y autorización voluntaria para segmentación publicitaria. La edad no se verifica mediante documentos.</li>
+                            <li>Si creas una cuenta: nombres, correo, edad declarada, género (puedes elegir no indicarlo) y país y región aproximados si autorizas la detección. Estos datos de registro no se utilizan para publicidad. La edad declarada no se verifica mediante documentos.</li>
                         </ul>
                         <p>No deben registrarse contraseñas bancarias, números completos de tarjeta, claves privadas, PIN, credenciales financieras ni documentos de identidad en campos de notas o textos personales.</p>
                     </section>
@@ -207,7 +207,8 @@ const policyMarkup = `<section class="policy-page" id="policyPage" aria-hidden="
                     <section class="policy-section" id="pol-minors">
                         <h4><svg class="policy-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="5" r="2"/><path d="M12 7v6"/><path d="m12 9-5 2M12 9l5 2"/><path d="m12 13-3 7M12 13l3 7"/></svg>14. Menores de edad</h4>
                         <p>Si un menor utiliza TaskFlow, su padre, madre o responsable debe supervisar especialmente las metas físicas, económicas, recompensas, compras y la información que se registre.</p>
-                    </section>
+                    <p>Las rutinas físicas exigentes se bloquean en cuentas con edad desconocida o inferior a 18 años, salvo autorización de tutor comprobada por el servicio. La autorización no sustituye una valoración de salud. La detección de región del registro es opcional y no se habilita para menores antes de una autorización comprobada.</p>
+</section>
 
                     <section class="policy-section" id="pol-rights">
                         <h4><svg class="policy-svg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h7M15 6h5"/><circle cx="13" cy="6" r="2"/><path d="M4 12h3M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h10M18 18h2"/><circle cx="16" cy="18" r="2"/></svg>15. Control, corrección y eliminación de datos</h4>

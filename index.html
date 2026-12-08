@@ -142,13 +142,13 @@ try{
  const texts=new Array(parts.length);
  let next=0;
  async function loadPart(p){
-   const version=p==='t57/runtime-00.txt'?'?v=177-aprendizaje-clics':/^t57\/runtime-0[012]\.txt$/.test(p)?'?v=63-no-splash-assets-20261106':p==='t57/runtime-06.txt'?'?v=173-perfil-editable-autenticacion':p==='t57/runtime-24.txt'?'?v=192-rutinas-reloj-cierre-age199':p==='t57/runtime-03.txt'?'?v=192-rutinas-inicio-cierre':p==='t57/runtime-19.txt'?'?v=195-iconos-precision-age199-avatar201-v202':p==='t57/runtime-09.txt'?'?v=158-vector-catalog-20261111':'?v=57-ads21-paypal6-dailyfix1';
+   const version=p==='t57/runtime-00.txt'?'?v=177-aprendizaje-clics':/^t57\/runtime-0[012]\.txt$/.test(p)?'?v=63-no-splash-assets-20261106':p==='t57/runtime-06.txt'?'?v=173-perfil-editable-autenticacion-reg203':p==='t57/runtime-24.txt'?'?v=192-rutinas-reloj-cierre-age199-reg203':p==='t57/runtime-03.txt'?'?v=192-rutinas-inicio-cierre-reg203':p==='t57/runtime-19.txt'?'?v=195-iconos-precision-age199-avatar201-v202-reg203':p==='t57/runtime-09.txt'?'?v=158-vector-catalog-20261111':'?v=57-ads21-paypal6-dailyfix1';
    const url='./'+p+version;
    for(let attempt=0;attempt<2;attempt++){
      const controller=new AbortController();
      const timeout=setTimeout(()=>controller.abort(),14000);
      try{
-       const response=await fetch(url,{cache:(p==='t57/runtime-24.txt'||p==='t57/runtime-19.txt')?'reload':'default',credentials:'same-origin',signal:controller.signal});
+       const response=await fetch(url,{cache:(p==='t57/runtime-24.txt'||p==='t57/runtime-19.txt'||p==='t57/runtime-06.txt'||p==='t57/runtime-03.txt')?'reload':'default',credentials:'same-origin',signal:controller.signal});
        if(!response.ok)throw new Error('LOAD_'+response.status);
        const body=await response.text();
        if(!body||body.length<50)throw new Error('EMPTY_PART');

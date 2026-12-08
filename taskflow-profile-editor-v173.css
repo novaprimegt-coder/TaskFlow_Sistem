@@ -24,3 +24,16 @@
 #tfProfileOverlay .tfpe-panel :disabled,#tfProfileOverlay .tfpe-edit-button:disabled{opacity:.48!important;cursor:wait!important}
 @media(max-width:360px){#tfProfileOverlay .tfpe-user-row{grid-template-columns:minmax(0,1fr) 72px!important;column-gap:8px!important}#tfProfileOverlay .tfpe-edit-button{width:72px!important;font-size:10px!important}#tfProfileOverlay .tfpe-panel{padding:13px!important}}
 @media(prefers-reduced-motion:reduce){#tfProfileOverlay .tfpe-panel *{transition:none!important;animation:none!important}}
+
+/* V203 · Campos adicionales únicamente dentro de Crear cuenta. */
+#tfProfileOverlay #tf203Fields{display:grid!important;gap:12px!important;min-width:0!important}
+#tfProfileOverlay #tf203Fields .tf-profile-field{display:grid!important;gap:7px!important;margin:0!important;min-width:0!important}
+#tfProfileOverlay #tf203Fields :is(input:not([type=checkbox]),select){box-sizing:border-box!important;width:100%!important;min-width:0!important;min-height:46px!important;padding:10px 13px!important;border:1px solid #43678c!important;border-radius:12px!important;background:#15264a!important;color:#e7f4ff!important;font:600 13px system-ui,sans-serif!important}
+#tfProfileOverlay #tf203Fields input[readonly]{color:#bdd6ee!important}
+#tfProfileOverlay #tf203Fields label.tf203-consent{display:flex!important;gap:9px!important;align-items:flex-start!important;line-height:1.45!important;font:500 12px/1.45 system-ui,sans-serif!important;color:#c4d9ea!important}
+#tf203Locate{flex:0 0 18px!important;width:18px!important;height:18px!important;accent-color:#29dfdf!important}
+#tf203GeoNote{color:#adcbdf!important;font:500 11px/1.5 system-ui,sans-serif!important}
+#tf203SafetyDialog:not([open]){display:none!important}
+#tf203SafetyDialog{box-sizing:border-box;max-width:min(92vw,420px);max-height:85dvh;overflow:auto;padding:20px;border-radius:18px;border:1px solid #5a8db3;background:#0c1d37;color:#eaf9ff;z-index:2147483637}
+#tf203SafetyDialog::backdrop{background:#030818d9}
+#tf203SafetyDialog button{min-height:44px;padding:10px 15px;border-radius:10px;background:#123f5a;color:white;border:1px solid #54bdd1}
