@@ -10,7 +10,7 @@ const dir=mkdtempSync(join(tmpdir(),'tf-v203-register-'));
 try{
  const chrome=['google-chrome','chromium','chromium-browser'].find(bin=>spawnSync(bin,['--version'],{encoding:'utf8'}).status===0);
  assert.ok(chrome,'Chrome requerido');
- const fixture='<!doctype html><meta charset="utf-8"><body><div id="tfProfileOverlay"><div id="tfProfileAuthForm"><div class="tf-profile-field"><label for="tfProfileName">Nombre visible</label><input id="tfProfileName"></div><div class="tf-profile-field"><input id="tfProfileEmail" type="email"></div><div class="tf-profile-field"><input id="tfProfilePassword" type="password"></div><div class="tf-profile-actions"><button id="tfProfileSignIn">Entrar</button><button id="tfProfileCreate">Crear</button></div><button id="tfProfileReset">Recuperar</button></div></div><output id="result">PENDING</output><script>window.TaskFlowFirebase={getUser:()=>null};let calls=0;window.fetch=async(url)=>{calls++;return new Response(JSON.stringify(String(url).includes("supabase.co")?{country:null,region:null}:{country_code:"GT",region:"Huehuetenango"}))};</script><script>'+script('taskflow-registration-v204.js')+'</script><script>'+compact+'</script>';
+ const fixture='<!doctype html><meta charset="utf-8"><body><div id="tfProfileOverlay"><div id="tfProfileAuthForm"><div class="tf-profile-field"><label for="tfProfileName">Nombre visible</label><input id="tfProfileName"></div><div class="tf-profile-field"><input id="tfProfileEmail" type="email"></div><div class="tf-profile-field"><input id="tfProfilePassword" type="password"></div><div class="tf-profile-actions"><button id="tfProfileSignIn">Entrar</button><button id="tfProfileCreate">Crear</button></div><button id="tfProfileReset">Recuperar</button></div></div><output id="result">PENDING</output><script>window.TaskFlowFirebase={getUser:()=>null};let calls=0,networkDown=false;window.fetch=async(url)=>{calls++;if(networkDown)return new Response("{}",{status:503});return new Response(JSON.stringify(String(url).includes("supabase.co")?{country:null,region:null}:{country_code:"GT",region:"Huehuetenango"}))};</script><script>'+script('taskflow-registration-v204.js')+'</script><script>'+compact+'</script>';
  const scenario=`
  const wait=async f=>{for(let i=0;i<100;i++){if(f())return;await new Promise(r=>setTimeout(r,30))}throw Error('Formulario no disponible')};
  const check=(v,m)=>{if(!v)throw Error(m)};
@@ -32,6 +32,11 @@ try{
  check(calls===2,'No usó fuente alternativa');
  check(api.readForm().ok&&api.readForm().locationConsent,'Región no confirmada');
  $('tf203Locate').click();check($('tf203Region').value==='No disponible'&&!api.readForm().ok,'Revocación no limpia ubicación o permite registro adulto');
+ $('tf203Locate').click();networkDown=true;$('tf205Detect').click();await wait(()=>$('tf205Detect').textContent==='Reintentar detección');
+ check(!api.readForm().ok&&$('tf203Region').value==='No disponible','Fallo de red aceptado como región');
+ networkDown=false;$('tf205Detect').click();await wait(()=>$('tf203Region').value==='Huehuetenango');
+ check(api.readForm().ok,'No recupera la detección');
+ $('tf203Age').value='16';$('tf203Age').dispatchEvent(new Event('input'));check(api.readForm().ok&&!api.readForm().locationConsent&&$('tf203Region').value==='No disponible','Ubicación de menor no retirada');
  $('tf13051LoginTab').click();check($('tf130119CreatePanel').hidden,'Registro visible en login');
  $('tf13051CreateTab').click();check(document.querySelectorAll('#tf203Fields').length===1,'Formulario duplicado');
  $('result').textContent='TF_REGISTRATION_PASS';

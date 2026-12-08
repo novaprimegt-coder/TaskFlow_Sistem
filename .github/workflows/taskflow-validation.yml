@@ -203,3 +203,7 @@ jobs:
       - name: Comprobar guardado real y aislamiento del registro V204 (cuentas efímeras)
         if: github.event_name == 'pull_request' && github.head_ref == 'fix/taskflow-v204-formulario-registro' && github.event.pull_request.head.repo.full_name == github.repository
         run: node tests/taskflow-registration-v204-live.mjs
+
+      - name: Comprobar disponibilidad real de proveedor regional V205
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/taskflow-v205-registro-region' && github.event.pull_request.head.repo.full_name == github.repository
+        run: node tests/taskflow-registration-v205-geo-live.mjs

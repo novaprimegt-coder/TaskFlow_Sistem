@@ -50,7 +50,7 @@ function updateAge(){
  else if(!adultBefore){toggle.checked=true;clearGeo()}
  adultBefore=allowed;
  btn.disabled=!allowed||!toggle.checked||detecting;
- $('tf203GeoNote').textContent=!allowed?'Para menores no se registra ubicación.':detected?'Zona aproximada detectada.':'Activa la detección y pulsa Detectar ubicación. Usamos la zona de tu conexión (Supabase y, si es necesario, GeoJS), sin GPS ni dirección.';
+ $('tf203GeoNote').textContent=!ageValid(age)?'Indica primero tu edad.':!allowed?'Para menores no se registra ubicación.':detected?'Zona aproximada detectada.':'Activa la detección y pulsa Detectar ubicación. Usamos la zona de tu conexión (Supabase y, si es necesario, GeoJS), sin GPS ni dirección.';
 }
 async function detect(){
  if(detecting||!$('tf203Locate')?.checked||Number($('tf203Age')?.value)<18)return;
@@ -64,7 +64,7 @@ async function detect(){
   detected=v;
   $('tf203Country').value=displayCountry(v.country);
   $('tf203Region').value=v.region;
-  $('tf203GeoNote').textContent='Zona aproximada detectada. No se guarda tu IP ni dirección. Puede variar según la red.';
+  $('tf203GeoNote').textContent='Zona aproximada detectada. TaskFlow no guarda tu IP ni dirección. Puede variar según la red.';
   btn.textContent='Volver a detectar';
  }catch(_){if(epoch===geoEpoch){$('tf203GeoNote').textContent='No se pudo detectar tu región. Comprueba tu conexión y vuelve a intentarlo.';btn.textContent='Reintentar detección'}}
  finally{if(epoch===geoEpoch){detecting=false;btn.disabled=!$('tf203Locate')?.checked}}
