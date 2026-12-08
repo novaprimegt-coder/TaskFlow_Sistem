@@ -30,7 +30,12 @@ try{
  (async()=>{
   await wait(()=>release&&document.getElementById('tfpeEditAge')&&document.getElementById('tfAudienceV178'));
   const panel=document.getElementById('tfAudienceV178'),action=document.getElementById('signout-row');
-  check(panel.parentNode===action.parentNode&&panel.nextElementSibling===action,'Inserción incorrecta del panel');
+  const privacy=document.getElementById('tfPrivacyDialogV202'),trigger=document.getElementById('tfPrivacyOpenV202');
+  check(!document.getElementById('tfProfileUserBox').contains(panel)&&panel.parentNode===privacy,'Panel de analítica sigue en perfil');
+  check(!privacy.open&&trigger.nextElementSibling===action,'Privacidad no está separada');
+  trigger.click();check(privacy.open,'No abre privacidad');
+  check(!document.getElementById('tfAudActive').checked&&!document.getElementById('tfAudArea').checked,'Consentimiento activado por defecto');
+  document.getElementById('tfPrivacyCloseV202').click();check(!privacy.open,'No cierra privacidad');
   document.getElementById('tfpeEditAge').click();
   const overlay=document.getElementById('tfAgeOverlay'),input=document.getElementById('tfAgeValue');
   check(!overlay.hidden&&input.value==='21','El botón Editar no abre la edad pendiente');

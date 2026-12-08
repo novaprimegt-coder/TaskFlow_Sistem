@@ -31,8 +31,11 @@ async function request(path,payload){
    mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',
    signal:ctl.signal,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
    ...(payload===undefined?{}:{body:JSON.stringify(payload)})});
-  const data=await response.json().catch(()=>({}));
+  const data=await response.json().catch(()=>null);
+  if(user()?.uid!==uidNow)throw Error('ACCOUNT_CHANGED');
+  if(path!=='forget'&&!ageAllowsAds())throw Error('AGE_PENDING');
   if(!response.ok)throw Error(data?.error||'SERVICE_UNAVAILABLE');
+  if(!data||typeof data!=='object'||Array.isArray(data))throw Error('INVALID_RESPONSE');
   return data;
  }finally{clearTimeout(t)}
 }
@@ -43,12 +46,33 @@ function insertBeforeProfileAction(box,out,wrap){
  if(!anchor)return false;
  box.insertBefore(wrap,anchor);return true;
 }
+function closePrivacy(){
+ const dialog=$('tfPrivacyDialogV202');
+ if(!dialog)return;
+ if(dialog.open&&typeof dialog.close==='function')dialog.close();
+ else dialog.removeAttribute('open');
+}
+function openPrivacy(){
+ if(!user()?.uid)return;
+ build();const dialog=$('tfPrivacyDialogV202');if(!dialog||dialog.open)return;
+ if(typeof dialog.showModal==='function')dialog.showModal();
+ else dialog.setAttribute('open','');
+ void load();
+}
 function build(){
- if($('tfAudienceV178'))return;
  const box=$('tfProfileUserBox'),out=$('tfProfileSignOut');
  if(!box||!out)return;
+ if(!$('tfPrivacyOpenV202')){
+  const trigger=document.createElement('button');trigger.id='tfPrivacyOpenV202';trigger.type='button';
+  trigger.textContent='Privacidad publicitaria';trigger.setAttribute('aria-haspopup','dialog');
+  if(!insertBeforeProfileAction(box,out,trigger))return;
+  trigger.addEventListener('click',openPrivacy);
+ }
+ if($('tfAudienceV178'))return;
+ const dialog=document.createElement('dialog');dialog.id='tfPrivacyDialogV202';
+ dialog.setAttribute('aria-labelledby','tfPrivacyTitleV202');
  const wrap=document.createElement('section');wrap.id='tfAudienceV178';wrap.className='tf-aud-panel';
- wrap.innerHTML='<h3>Analítica publicitaria opcional</h3>'+
+ wrap.innerHTML='<div class="tf-aud-heading"><h3 id="tfPrivacyTitleV202">Privacidad publicitaria</h3><button id="tfPrivacyCloseV202" type="button" aria-label="Cerrar privacidad">×</button></div>' +
  '<p>Disponible únicamente para adultos. Estos permisos son independientes de la personalización de anuncios.</p>'+
  '<label><input type="checkbox" id="tfAudActive"> Permito medir minutos activos y sesiones aproximadas mientras uso TaskFlow.</label>'+
  '<label><input type="checkbox" id="tfAudArea"> Permito guardar voluntariamente el país y departamento o región donde vivo, sin GPS ni dirección.</label>'+
@@ -60,11 +84,19 @@ function build(){
  '<div class="tf-aud-actions"><button type="button" id="tfAudSave">Guardar autorizaciones</button>'+
  '<button type="button" id="tfAudForget">Eliminar actividad y región</button></div>'+
  '<small id="tfAudMsg" role="status" aria-live="polite">Sin autorización no se registran minutos de actividad.</small>';
- if(!insertBeforeProfileAction(box,out,wrap))return;
+ dialog.appendChild(wrap);document.body.appendChild(dialog);
+ $('tfPrivacyCloseV202').addEventListener('click',closePrivacy);
  $('tfAudArea').addEventListener('change',e=>{$('tfAudFields').hidden=!e.target.checked});
  $('tfAudCountry').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,2)});
  $('tfAudSave').addEventListener('click',()=>void save());
  $('tfAudForget').addEventListener('click',()=>void forget());
+ clearPrivacyFields();
+}
+function clearPrivacyFields(){
+ for(const id of ['tfAudActive','tfAudArea']){const el=$(id);if(el){el.checked=false;el.disabled=true}}
+ for(const id of ['tfAudCountry','tfAudRegion']){const el=$(id);if(el)el.value=''}
+ if($('tfAudFields'))$('tfAudFields').hidden=true;
+ if($('tfAudSave'))$('tfAudSave').disabled=true;
 }
 function paint(v){
  build();if(!$('tfAudActive'))return;
@@ -87,7 +119,7 @@ async function load(){
  if(pending)return;
  uid=nowUid;pending=true;
  try{const v=await request('profile');if(user()?.uid!==nowUid)return;paint(v);loaded=true}
- catch{enabled=false;eligible=false;loaded=false;notice('No se confirmaron los permisos. La medición permanece desactivada.',true)}
+ catch{enabled=false;eligible=false;loaded=false;clearPrivacyFields();notice('No se confirmaron los permisos. La medición permanece desactivada.',true)}
  finally{
   pending=false;
   // Si cambió la cuenta durante la petición, releer inmediatamente la nueva.
@@ -95,10 +127,11 @@ async function load(){
  }
 }
 function buttons(disabled){
- for(const id of ['tfAudSave','tfAudForget'])if($(id))$(id).disabled=disabled;
+ if($('tfAudSave'))$('tfAudSave').disabled=disabled||!loaded||!eligible||user()?.uid!==uid||!ageAllowsAds();
+ if($('tfAudForget'))$('tfAudForget').disabled=disabled||!user()?.uid;
 }
 async function save(){
- if(!loaded||!eligible||busy||!ageAllowsAds())return notice('Es necesario confirmar una cuenta adulta.',true);
+ if(!loaded||!eligible||busy||user()?.uid!==uid||!ageAllowsAds())return notice('Es necesario confirmar una cuenta adulta.',true);
  const country=String($('tfAudCountry').value||'').trim().toUpperCase();
  const region=String($('tfAudRegion').value||'').normalize('NFC').trim().replace(/\s+/g,' ');
  const areaConsent=$('tfAudArea').checked,activityConsent=$('tfAudActive').checked;
@@ -150,7 +183,7 @@ function start(){
   lastHiddenAt=0;lastInput=Date.now()
  });
  document.addEventListener('taskflow:firebase-auth-changed',()=>{
-  enabled=false;eligible=false;loaded=false;uid='';session='';lastSent=0;void load()
+  enabled=false;eligible=false;loaded=false;uid='';session='';lastSent=0;closePrivacy();clearPrivacyFields();void load()
  });
  document.addEventListener('taskflow:age-updated',()=>{if(!ageAllowsAds()){enabled=false;eligible=false;loaded=false;session='';lastSent=0;if($('tfAudActive'))paint({adultEligible:false,activityConsent:false,areaConsent:false});notice('Analítica en pausa hasta confirmar la edad de la cuenta.',true)}else if(user())void load()});
  document.addEventListener('taskflow:ads-profile-updated',()=>{if(user())void load()});

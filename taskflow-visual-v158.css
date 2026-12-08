@@ -601,46 +601,32 @@ html body.tf37-home.tf38-layout .wrap > .reset-countdown-card {
 .tf161-timer-form :is(input,button) { min-height: 42px; border-radius: 9px; border: 1px solid #5684a3; padding: 5px 9px; }
 .tf161-timer-form input { display: block; width: 100%; margin-top: 4px; color: #fff; background: #091f33; }
 .tf161-timer-form button { font-weight: 800; color: #0b2a38; background: #9bf1ed; }
-
-/* TaskFlow V201: exclusivamente la foto circular de Home. */
-html body.tf37-home.tf38-layout {
-  --tf201-home-avatar: clamp(46px, 13.3vw, 58px);
+/* V202: avatar Home; tamaño efectivo y recorte circular. */
+html body .top-bar { --tf202-avatar: clamp(52px,15vw,64px); }
+html body .top-bar .top-bar-left:has(#tfProfileButton.has-photo),
+html body.tf37-home.tf38-layout .top-bar .top-bar-left:has(#tfProfileButton.has-photo) {
+ min-height:var(--tf202-avatar)!important;
 }
-html body.tf37-home.tf38-layout > .top-bar > .top-bar-left {
-  min-height: var(--tf201-home-avatar) !important;
+html body .top-bar .top-bar-left #tfProfileButton.has-photo,
+html body.tf37-home.tf38-layout .top-bar .top-bar-left #tfProfileButton.has-photo {
+ position:relative!important;box-sizing:border-box!important;
+ flex:0 0 var(--tf202-avatar)!important;width:var(--tf202-avatar)!important;height:var(--tf202-avatar)!important;
+ min-width:var(--tf202-avatar)!important;min-height:var(--tf202-avatar)!important;
+ max-width:var(--tf202-avatar)!important;max-height:var(--tf202-avatar)!important;
+ padding:0!important;display:grid!important;place-items:center!important;
+ overflow:hidden!important;border-radius:50%!important;
 }
-html body.tf37-home.tf38-layout > .top-bar > .top-bar-left > #tfProfileButton.has-photo {
-  box-sizing: border-box !important;
-  flex: 0 0 var(--tf201-home-avatar) !important;
-  width: var(--tf201-home-avatar) !important;
-  height: var(--tf201-home-avatar) !important;
-  min-width: var(--tf201-home-avatar) !important;
-  min-height: var(--tf201-home-avatar) !important;
-  max-width: var(--tf201-home-avatar) !important;
-  max-height: var(--tf201-home-avatar) !important;
-  padding: 2px !important;
-  display: grid !important;
-  place-items: center !important;
-  overflow: hidden !important;
-  border-radius: 50% !important;
+html body .top-bar #tfProfileButton.has-photo > img#tfProfileThumb,
+html body.tf37-home.tf38-layout .top-bar .top-bar-left #tfProfileButton.has-photo > img#tfProfileThumb {
+ position:absolute!important;inset:2px!important;display:block!important;
+ width:calc(100% - 4px)!important;height:calc(100% - 4px)!important;
+ min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;
+ box-sizing:border-box!important;object-fit:cover!important;object-position:50% 50%!important;
+ border:0!important;border-radius:50%!important;margin:0!important;padding:0!important;transform:none!important;
 }
-html body.tf37-home.tf38-layout > .top-bar > .top-bar-left > #tfProfileButton.has-photo > #tfProfileThumb {
-  display: block !important;
-  grid-area: 1 / 1 !important;
-  width: 100% !important;
-  height: 100% !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-  max-width: 100% !important;
-  max-height: 100% !important;
-  box-sizing: border-box !important;
-  object-fit: cover !important;
-  object-position: center center !important;
-  border-radius: 50% !important;
-  margin: 0 !important;
-}
-@media (max-width:767px) {
-  html body.tf37-home.tf38-layout > .top-bar:has(> .top-bar-left > #tfProfileButton.has-photo) {
-    grid-template-rows: minmax(var(--tf201-home-avatar),auto) auto !important;
-  }
+@media(max-width:767px){
+ html body .top-bar:has(.top-bar-left #tfProfileButton.has-photo),
+ html body.tf37-home.tf38-layout .top-bar:has(.top-bar-left #tfProfileButton.has-photo){
+  grid-template-rows:minmax(var(--tf202-avatar),auto) auto!important;
+ }
 }

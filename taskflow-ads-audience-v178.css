@@ -16,3 +16,12 @@
 #tfAudienceV178 small{display:block;color:#a5d1e1;font:10px/1.5 system-ui,sans-serif}
 #tfAudienceV178 small.warn{color:#ffd1ab}
 @media(max-width:375px){#tfAudienceV178 .tf-aud-actions{grid-template-columns:1fr}}
+
+/* V202: los controles se gestionan en una ventana separada, no en la tarjeta del perfil. */
+#tfPrivacyOpenV202{box-sizing:border-box!important;width:100%!important;min-height:44px!important;margin:7px 0 12px!important;padding:9px 13px!important;border:1px solid #3c819b!important;border-radius:12px!important;background:#12334e!important;color:#d8f4ff!important;font:700 12px system-ui,sans-serif!important;cursor:pointer!important;text-align:left!important}
+#tfPrivacyDialogV202:not([open]){display:none!important}
+#tfPrivacyDialogV202[open]{position:fixed!important;inset:0!important;margin:auto!important;width:min(92vw,440px)!important;max-width:92vw!important;max-height:88vh!important;max-height:88dvh!important;box-sizing:border-box!important;padding:0!important;border:0!important;border-radius:17px!important;background:#0d2139!important;color:#edfaff!important;overflow:auto!important;z-index:2147483635!important}
+#tfPrivacyDialogV202::backdrop{background:#020616d9}
+#tfPrivacyDialogV202 #tfAudienceV178{margin:0!important;box-sizing:border-box!important;min-width:0}
+#tfPrivacyDialogV202 .tf-aud-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#tfPrivacyCloseV202{flex:none;width:38px;height:38px;display:grid;place-items:center;border:1px solid #4f86aa;border-radius:10px;background:#182e50;color:white;font-size:24px;cursor:pointer}
