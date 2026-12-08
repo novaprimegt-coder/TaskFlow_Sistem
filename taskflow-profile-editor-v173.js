@@ -46,11 +46,11 @@ function ensure(){
   '<p id="tfpeMessage" class="tfpe-message" role="status" aria-live="polite"></p><button id="tfpeCancel" type="button" class="tf-age-secondary">Cancelar</button></section>';
  document.body.appendChild(panel);
  panel.addEventListener('cancel',e=>{e.preventDefault();close()});
- panel.addEventListener('close',()=>{if(!panel.hidden)close(true)});
+ panel.addEventListener('close',()=>{if(!panel.open&&!panel.hidden)close(true)});
  nameButton.addEventListener('click',()=>open('name'));
  emailButton.addEventListener('click',()=>open('email'));
  ageButton.addEventListener('click',()=>{close();const ok=window.TaskFlowAgeV172?.editAge?.();const status=$('tfProfileMessage');if(!ok&&status)status.textContent='No se pudo abrir el selector. Comprueba que tu sesión esté activa e inténtalo de nuevo.'});
- $('tfpeCancel').addEventListener('click',close);
+ $('tfpeCancel').addEventListener('click',()=>close());
  $('tfpeSaveName').addEventListener('click',()=>{void saveName()});
  $('tfpeSaveEmail').addEventListener('click',()=>{void sendEmailChange()});
  for(const [id,call] of [['tfpeName',saveName],['tfpeEmail',sendEmailChange],['tfpePassword',sendEmailChange]]){
