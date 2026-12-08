@@ -193,3 +193,6 @@ jobs:
 
       - name: Probar perfil y edición de edad en navegador real
         run: node tests/taskflow-profile-v199-browser.mjs
+
+      - name: Verificar avatar de Home en navegador real
+        run: node tests/taskflow-home-avatar-v201-browser.mjs
