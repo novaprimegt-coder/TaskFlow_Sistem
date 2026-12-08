@@ -78,7 +78,7 @@ test('El mensaje no atribuye a Internet un error del servidor',()=>{
 test('Cargador y caché entregan el módulo actualizado',()=>{
  assert.ok(read('t57/runtime-24.txt').includes('199-age-edit-sync'));
  assert.ok(read('index.html').includes('192-rutinas-reloj-cierre-age199'));
- assert.ok(read('taskflow-offline-sw.js').includes('t160-perfil-v199'));
+ assert.ok(read('taskflow-offline-sw.js').includes('t161-foto-v200'));
 });
 
 test('La caída del servicio permite continuar con edad declarada pendiente y sin publicidad',async()=>{

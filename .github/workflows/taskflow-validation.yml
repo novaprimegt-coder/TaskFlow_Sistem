@@ -193,3 +193,6 @@ jobs:
 
       - name: Probar perfil y edición de edad en navegador real
         run: node tests/taskflow-profile-v199-browser.mjs
+
+      - name: Verificar tamaño de foto de perfil en navegador real
+        run: node tests/taskflow-profile-photo-v200-browser.mjs
