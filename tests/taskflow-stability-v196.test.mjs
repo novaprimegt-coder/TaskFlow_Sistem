@@ -58,8 +58,9 @@ function audienceHarness(network){
  return {request:window.TaskFlowAdsAudienceV178.request,switchAccount(){uid='b'}};
 }
 test('Una respuesta de consentimiento de otra cuenta se rechaza',async()=>{
- let resolve;const h=audienceHarness(()=>new Promise(r=>resolve=r));
- const request=h.request('profile');await Promise.resolve();
+ let resolve,started;const ready=new Promise(r=>started=r);
+ const h=audienceHarness(()=>new Promise(r=>{resolve=r;started()}));
+ const request=h.request('profile');await ready;
  h.switchAccount();resolve(new Response(JSON.stringify({adultEligible:true,activityConsent:true})));
  await assert.rejects(request,/ACCOUNT_CHANGED/);
 });
