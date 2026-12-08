@@ -199,3 +199,7 @@ jobs:
 
       - name: Verificar formulario nuevo sin cambiar inicio de sesión
         run: node tests/taskflow-registration-v204-browser.mjs
+
+      - name: Comprobar guardado real y aislamiento del registro V204 (cuentas efímeras)
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/taskflow-v204-formulario-registro' && github.event.pull_request.head.repo.full_name == github.repository
+        run: node tests/taskflow-registration-v204-live.mjs
