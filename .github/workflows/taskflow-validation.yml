@@ -198,6 +198,8 @@ jobs:
         run: node tests/taskflow-home-avatar-v201-browser.mjs
       - name: Verificar colores de disciplina V208 en navegador real
         run: node tests/taskflow-discipline-v208-browser.mjs
+      - name: Verificar paleta general V210 en navegador real
+        run: node tests/taskflow-chromatic-v210-browser.mjs
 
       - name: Verificar formulario nuevo sin cambiar inicio de sesión
         run: node tests/taskflow-registration-v204-browser.mjs

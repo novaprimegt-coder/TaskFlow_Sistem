@@ -1,0 +1,126 @@
+/* TaskFlow V210 | Paleta cromática por módulo.
+ * Exclusivamente presentación: conserva imágenes, dimensiones, estados, interacción y V209.
+ * No se asignan colores de éxito/alerta por posición a datos ni se ocultan controles.
+ */
+html body.tf37-home.tf38-layout .top-bar {
+  background:radial-gradient(ellipse at 90% 0%,#57397950,transparent 55%),linear-gradient(125deg,#0c2943,#102340 52%,#252146)!important;
+  border-bottom-color:#526fa0!important;
+}
+html body.tf37-home.tf38-layout .search-container {
+  background:linear-gradient(125deg,#102e45,#202644)!important;
+  border-color:#477c9d!important;
+}
+html body.tf37-home.tf38-layout .reset-countdown-card {
+  border-color:#b09256!important;
+  box-shadow:inset 0 1px 0 #ffcf7524,0 0 20px #ba914418!important;
+}
+html body.tf37-home.tf38-layout .reset-countdown-title {color:#ffda91!important}
+html body.tf37-home.tf38-layout .reset-countdown-subtitle {color:#c4cde0!important}
+html body.tf37-home.tf38-layout .kpi-grid.v27-habit-kpis .kpi-card {
+  background:linear-gradient(145deg,#15443f,#13253d 80%)!important;
+  border-color:#428d7c!important;
+  box-shadow:inset 0 1px #a4ffd81b,0 6px 18px #06121c60!important;
+}
+html body.tf37-home.tf38-layout .kpi-grid.v27-task-kpis .kpi-card {
+  background:linear-gradient(145deg,#263c68,#1a2446 80%)!important;
+  border-color:#626fb0!important;
+  box-shadow:inset 0 1px #d0c6ff1c,0 6px 18px #06121c60!important;
+}
+html body.tf37-home.tf38-layout .kpi-grid.v27-habit-kpis::before {color:#9ee7d9!important}
+html body.tf37-home.tf38-layout .kpi-grid.v27-task-kpis::before {color:#c1b8ff!important}
+html body.tf37-home.tf38-layout #v27MainHub > .v27-hub-button.habit {border-color:#54bbab!important}
+html body.tf37-home.tf38-layout #v27MainHub > .v27-hub-button.task {border-color:#8885ed!important}
+html body.tf37-home.tf38-layout #statUnifiedStreak {
+  border-color:#b4945c!important;
+  box-shadow:inset 0 1px #ffd68127,0 7px 24px #080f2060!important;
+}
+html body.tf37-home.tf38-layout #statUnifiedStreak .v28-streak-eyebrow {color:#f4d18c!important}
+html body.tf37-home.tf38-layout .side-menu {
+  background:radial-gradient(ellipse at 85% 0%,#442e6d50,transparent 40%),linear-gradient(155deg,#0c263a,#131c35 68%,#23213f)!important;
+  border-color:#456d91!important;
+}
+html body.tf37-home.tf38-layout .side-menu .menu-header {border-color:#5578a5!important}
+html body.tf37-home.tf38-layout .side-menu .v27-menu-hub:is(.habit,.habit-category) {border-color:#59ab9a!important}
+html body.tf37-home.tf38-layout .side-menu .v27-menu-hub:is(.task,.task-category) {border-color:#8689d6!important}
+html body.tf37-home.tf38-layout .side-menu .quick-action-btn:nth-child(4n+1) {background:linear-gradient(145deg,#194652,#162540)!important;border-color:#418b9c!important}
+html body.tf37-home.tf38-layout .side-menu .quick-action-btn:nth-child(4n+2) {background:linear-gradient(145deg,#45354f,#202641)!important;border-color:#9377b4!important}
+html body.tf37-home.tf38-layout .side-menu .quick-action-btn:nth-child(4n+3) {background:linear-gradient(145deg,#245044,#182b38)!important;border-color:#519881!important}
+html body.tf37-home.tf38-layout .side-menu .quick-action-btn:nth-child(4n+4) {background:linear-gradient(145deg,#51402c,#26263d)!important;border-color:#ad8956!important}
+html body.tf37-home.tf38-layout .side-menu .quick-action-btn .quick-action-icon {border-color:#ffffff30!important}
+/* Listados: se colorea solo la cabecera; se respetan completado, pendiente y vencido. */
+html body #windowContainer.window-container.open > #windowContent.tf37-reference:is(.tf37-habits-active,.tf37-habits-completed) > .window-header-main {
+  background:linear-gradient(120deg,#184c46,#142b42 65%,#213650)!important;
+  border-color:#4c9586!important;
+}
+html body #windowContainer.window-container.open > #windowContent.tf37-reference:is(.tf37-tasks-active,.tf37-tasks-completed) > .window-header-main {
+  background:linear-gradient(120deg,#35426d,#202d4c 65%,#352c55)!important;
+  border-color:#787ebf!important;
+}
+/* Rutinas: conservar retratos y los colores de sus misiones. */
+html body.tf37-home #v69DailyMindRoutines#v69DailyMindRoutines .v69-routine-launch.socrates {border-color:#ad91d9!important}
+html body.tf37-home #v69DailyMindRoutines#v69DailyMindRoutines .v69-routine-launch.machiavelli {border-color:#d4aa65!important}
+html body #windowContent[data-tf-routine="legal"] {--tf210-routine:#71bce9}
+html body #windowContent[data-tf-routine="socrates"] {--tf210-routine:#c4a4f2}
+html body #windowContent[data-tf-routine="machiavelli"] {--tf210-routine:#f2cf85}
+html body #windowContent[data-tf-routine="mentalist"] {--tf210-routine:#79d9c5}
+html body #windowContainer.window-container.open > #windowContent[data-tf-routine] > .v85-routine-modal-head {
+  border-bottom-color:var(--tf210-routine,#799dc1)!important;
+  box-shadow:inset 0 -1px var(--tf210-routine,#799dc1)!important;
+}
+html body #windowContent[data-tf-routine] .tf161-routine-timer {
+  border-color:var(--tf210-routine,#799dc1)!important;
+  background:linear-gradient(145deg,#20364e,#20223e)!important;
+}
+/* Finanzas: preservar los colores de las categorías y cantidades. */
+html body .tf503020-overlay .tf503020-card {
+  background:linear-gradient(145deg,#123a43,#152840 70%,#242c45)!important;
+  border-color:#4d9a94!important;
+}
+html body .tf503020-overlay .tf503020-wealth {
+  background:linear-gradient(145deg,#40352b,#243044 72%)!important;
+  border-color:#9b8357!important;
+}
+html body .tf503020-overlay .tf503020-record {border-color:#61849a!important}
+html body .tf503020-overlay .tf503020-heading {color:#b5edda!important}
+/* Tienda y recompensas: resaltar secciones sin modificar precios, bloqueos ni tarjetas de producto. */
+html body #windowContainer.store-modal #windowContent.store-mode.v79-store-mode {
+  border-color:#b3946b!important;
+}
+html body #windowContainer.store-modal #windowContent .v79-store-header {border-color:#b3946b!important}
+html body #windowContainer.store-modal #windowContent .v79-catalog-head {border-color:#8b75b4!important}
+html body #windowContainer.store-modal #windowContent .v79-catalog-head h3 {color:#dfc7ff!important}
+html body #windowContainer.store-modal #windowContent .v79-store-card {
+  box-shadow:inset 0 1px #d3bdff22,0 6px 18px #03091950!important;
+}
+html body #windowContainer.open.tf171-reward-view > #windowContent:has(> .v30-reward-hero) > .v30-reward-hero {
+  border-color:#c4a46c!important;
+  box-shadow:inset 0 1px #ffe3a82b,0 6px 18px #03091950!important;
+}
+/* Perfil y registro: mantener acciones destructivas y estados de sesión existentes. */
+html body #tfProfileOverlay.tf-profile-overlay.open .tf-profile-card {
+  background:radial-gradient(ellipse at 100% 0%,#50387965,transparent 48%),linear-gradient(150deg,#10364b,#14253e 65%,#242142)!important;
+  border-color:#6488b2!important;
+}
+html body #tfProfileOverlay.tf-profile-overlay .tf-profile-userrow > strong {
+  background:linear-gradient(145deg,#183b51,#222d4c)!important;
+  border-color:#597eaa!important;
+}
+html body #tfProfileOverlay.tf-profile-overlay .tf-profile-photo-tools {border-color:#70a5c4!important}
+html body #tfProfileOverlay.tf-profile-overlay #tf203Fields :is(input:not([type=checkbox]):not([type=radio]),select) {
+  background:linear-gradient(145deg,#19364c,#222c4c)!important;
+}
+html body #tfpePanel .tf-age-dialog {border-color:#a58cdd!important}
+html body #tfpePanel .tfpe-form {border-color:#688fb9!important}
+/* Configuración: no cambiar interruptores, permisos ni controles de activación. */
+html body #tfManagerV117 .tf119-row {background:linear-gradient(145deg,#1a3a48,#212b47)!important;border-color:#508c9c!important}
+html body #tfSoundV1304 .tf1304-row {background:linear-gradient(145deg,#333350,#1c2d45)!important;border-color:#8072ac!important}
+html body #tfManagerV117 .tf119-head {border-color:#5aa99b!important}
+html body #tfSoundV1304 .tf1304-head {border-color:#a18acb!important}
+/* Políticas e información: preservar texto, navegación y lectura. */
+html body .policy-page .policy-page-bar {border-color:#7693b5!important}
+html body .policy-page .policy-section {border-color:#566f98!important}
+html body .policy-page .policy-overview-grid article {border-color:#6b82ac!important}
+html body .policy-page .policy-overview-icon.privacy {color:#81dfc8!important}
+html body .policy-page .policy-overview-icon.progress {color:#9fc9ff!important}
+html body .policy-page .policy-overview-icon.rewards {color:#f1ce87!important}
+html body .policy-page .policy-overview-icon.responsibility {color:#cbb1f6!important}
