@@ -12,7 +12,7 @@ function harness(network){
  const window={TaskFlowFirebase:{getUser:()=>uid?{uid}:null,getIdToken:async fresh=>{refresh.push(fresh);return 'token'}}};
  const replaced=source.replace('window.TaskFlowAgeV172={requireAge,','window.TaskFlowAgeV172={cloudRequest,saveRemote,failureMessage,show,confirm,checkAccount,updateValue,requireAge,');
  assert.notEqual(replaced,source);
- vm.runInNewContext(replaced,{window,document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)},navigator:{onLine:true},AbortController,console:{warn(){}},fetch:network,setTimeout:(fn,ms)=>setTimeout(fn,ms<=1000?0:ms),clearTimeout,CustomEvent:class{}});
+ vm.runInNewContext(replaced,{window,document,localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},navigator:{onLine:true},AbortController,console:{warn(){}},fetch:network,setTimeout:(fn,ms)=>setTimeout(fn,ms<=1000?0:ms),clearTimeout,CustomEvent:class{}});
  return {api:window.TaskFlowAgeV172,elements,refresh,storage,switchAccount(){uid='userB'}};
 }
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
@@ -76,7 +76,48 @@ test('El mensaje no atribuye a Internet un error del servidor',()=>{
  assert.doesNotMatch(h.api.failureMessage({status:503}),/Conéctate a Internet/);
 });
 test('Cargador y caché entregan el módulo actualizado',()=>{
- assert.ok(read('t57/runtime-24.txt').includes('197-age-retry'));
- assert.ok(read('index.html').includes('192-rutinas-reloj-cierre-age197'));
- assert.ok(read('taskflow-offline-sw.js').includes('t158-edad-v197'));
+ assert.ok(read('t57/runtime-24.txt').includes('198-age-resilience'));
+ assert.ok(read('index.html').includes('192-rutinas-reloj-cierre-age198'));
+ assert.ok(read('taskflow-offline-sw.js').includes('t159-edad-v198'));
+});
+
+test('La caída del servicio permite continuar con edad declarada pendiente y sin publicidad',async()=>{
+ let down=true,serverAge=null,write=null;
+ const h=harness(async(url,opt)=>{
+  if(down)return response({},503);
+  if(url.endsWith('/set')){write=JSON.parse(opt.body);serverAge=write.age;return response({ok:true,age:serverAge})}
+  return response({age:serverAge,consentSaved:true});
+ });
+ await h.api.checkAccount('userA');h.api.updateValue(16);
+ await h.api.confirm();
+ assert.equal(h.elements.tfAgeOverlay.hidden,true);
+ assert.equal(h.api.getDeclaredAge(),16);
+ assert.equal(h.api.getVerifiedAge(),null);
+ assert.equal(h.api.isAgePending(),true);
+ assert.equal(h.api.canUseAds(),false);
+ assert.ok(h.storage.has('taskflow_pending_age_v198_userA'));
+ down=false;await h.api.checkAccount('userA',true);
+ assert.equal(write.age,16);assert.equal(write.personalizationConsent,false);
+ assert.equal(h.api.isAgePending(),false);assert.equal(h.api.getVerifiedAge(),16);
+ assert.equal(h.api.canUseAds(),true);assert.equal(h.storage.has('taskflow_pending_age_v198_userA'),false);
+});
+test('La edad provisional nunca se transfiere a otra cuenta',async()=>{
+ const h=harness(async()=>response({},503));
+ await h.api.checkAccount('userA');h.api.updateValue(23);await h.api.confirm();
+ h.switchAccount();
+ assert.equal(h.api.getDeclaredAge(),null);assert.equal(h.api.getVerifiedAge(),null);
+ assert.equal(h.api.isAgePending(),false);assert.equal(h.api.canUseAds(),false);
+});
+test('Una autorización rechazada no admite registro provisional',async()=>{
+ const h=harness(async()=>response({},403));
+ await h.api.checkAccount('userA');h.api.updateValue(21);await h.api.confirm();
+ assert.equal(h.api.isAgePending(),false);assert.equal(h.api.getVerifiedAge(),null);
+ assert.equal(h.elements.tfAgeOverlay.hidden,false);
+});
+test('Los módulos publicitarios respetan el estado de edad',()=>{
+ for(const path of ['taskflow-ads-runtime-v157.js','taskflow-ads-bridge.js','taskflow-ads-audience-v178.js']){
+  const js=read(path);new vm.Script(js);
+  assert.ok(js.includes('TaskFlowAgeV172?.canUseAds?.()'),path);
+  assert.ok(js.includes('taskflow:age-updated'),path);
+ }
 });

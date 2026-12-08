@@ -21,5 +21,5 @@ assert.ok(css.includes('html body :is(.tf13076-check,.tf13067-check) svg')&&css.
 assert.ok(css.includes('html body .tf158-icon-catalog .tf-icon-option-mark > svg'),'Falta tamaño específico del catálogo');
 assert.ok(runtime.includes("taskflow-icons-v193.css')+'&ui=195-context-fit'"),'Falta carga CSS V195');
 assert.ok(index.includes('195-iconos-precision'),'Falta caché V195');
-assert.ok(sw.includes('taskflow-offline-shell-t158-edad-v197')&&sw.includes('taskflow-offline-runtime-t133-edad-v197'),'Falta renovación de caché offline V195');
+assert.ok(sw.includes('taskflow-offline-shell-t159-edad-v198')&&sw.includes('taskflow-offline-runtime-t134-edad-v198'),'Falta renovación de caché offline V195');
 console.log('OK: iconografía V195 por contexto, escalas táctiles, paleta y cachés.');

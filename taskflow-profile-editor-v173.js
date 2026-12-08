@@ -123,8 +123,9 @@ function update(){
  ensure();
  const u=user(),uid=u?.uid||'';
  if(uid!==lastUid){lastUid=uid;close(true)}
- const age=uid?window.TaskFlowAgeV172?.getVerifiedAge?.():null;
- if($('tfProfileAgeValue'))$('tfProfileAgeValue').textContent=Number.isInteger(age)?age+' años':'Sin registrar';
+ const age=uid?(window.TaskFlowAgeV172?.getDeclaredAge?.()??window.TaskFlowAgeV172?.getVerifiedAge?.()):null;
+ const pending=uid&&window.TaskFlowAgeV172?.isAgePending?.();
+ if($('tfProfileAgeValue'))$('tfProfileAgeValue').textContent=Number.isInteger(age)?age+' años'+(pending?' · pendiente de sincronización':''):'Sin registrar';
  const panel=$('tfpePanel');if(panel&&(!u||!$('tfProfileUserBox')?.classList.contains('open')))close();
 }
 async function refresh(){

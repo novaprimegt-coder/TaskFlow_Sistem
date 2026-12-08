@@ -4,6 +4,7 @@
 if(window.TaskFlowAdsAudienceV178)return;
 const BASE='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-audience/';
 const $=id=>document.getElementById(id),user=()=>window.TaskFlowFirebase?.getUser?.();
+const ageAllowsAds=()=>window.TaskFlowAgeV172?.canUseAds?.()===true;
 const REGION=/^[\p{L}\p{M} .'’()-]{2,80}$/u;
 let uid='',eligible=false,enabled=false,loaded=false,pending=false,busy=false;
 let lastInput=Date.now(),lastSent=0,session='',lastHiddenAt=0;
@@ -20,8 +21,10 @@ function notice(s,warn=false){const x=$('tfAudMsg');if(x){x.textContent=s;x.clas
 async function request(path,payload){
  const u=user(),uidNow=u?.uid;
  if(!uidNow||!window.TaskFlowFirebase?.getIdToken)throw Error('AUTH_REQUIRED');
+ if(path!=='forget'&&!ageAllowsAds())throw Error('AGE_PENDING');
  const token=await window.TaskFlowFirebase.getIdToken(false);
  if(!token||user()?.uid!==uidNow)throw Error('ACCOUNT_CHANGED');
+ if(path!=='forget'&&!ageAllowsAds())throw Error('AGE_PENDING');
  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),8500);
  try{
   const response=await fetch(BASE+path,{method:payload===undefined?'GET':'POST',
@@ -88,7 +91,7 @@ function buttons(disabled){
  for(const id of ['tfAudSave','tfAudForget'])if($(id))$(id).disabled=disabled;
 }
 async function save(){
- if(!loaded||!eligible||busy)return notice('Es necesario confirmar una cuenta adulta.',true);
+ if(!loaded||!eligible||busy||!ageAllowsAds())return notice('Es necesario confirmar una cuenta adulta.',true);
  const country=String($('tfAudCountry').value||'').trim().toUpperCase();
  const region=String($('tfAudRegion').value||'').normalize('NFC').trim().replace(/\s+/g,' ');
  const areaConsent=$('tfAudArea').checked,activityConsent=$('tfAudActive').checked;
@@ -112,7 +115,7 @@ async function forget(){
  finally{busy=false;buttons(false)}
 }
 async function beat(){
- if(!loaded||!enabled||!eligible||busy||pending||user()?.uid!==uid||
+ if(!loaded||!enabled||!eligible||busy||pending||user()?.uid!==uid||!ageAllowsAds()||
   document.visibilityState!=='visible'||navigator.onLine===false||
   window.TaskFlowNoAds?.isActive?.()===true||Date.now()-lastInput>120000||
   Date.now()-lastSent<59000)return;
@@ -142,6 +145,7 @@ function start(){
  document.addEventListener('taskflow:firebase-auth-changed',()=>{
   enabled=false;eligible=false;loaded=false;uid='';session='';lastSent=0;void load()
  });
+ document.addEventListener('taskflow:age-updated',()=>{if(!ageAllowsAds()){enabled=false;eligible=false;loaded=false;session='';lastSent=0;if($('tfAudActive'))paint({adultEligible:false,activityConsent:false,areaConsent:false});notice('Analítica en pausa hasta confirmar la edad de la cuenta.',true)}else if(user())void load()});
  document.addEventListener('taskflow:ads-profile-updated',()=>{if(user())void load()});
  document.addEventListener('click',e=>{
   if(e.target?.closest?.('#tfProfileButton'))setTimeout(()=>{build();void load()},70)

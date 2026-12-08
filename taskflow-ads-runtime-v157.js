@@ -365,7 +365,8 @@ function addStyle(id, css) {
 }
 
 const paidNoAds = () => Boolean(window.TaskFlowNoAds?.isActive?.());
-const canShowAds = () => window.TaskFlowNoAds?.canShowAds?.() ?? !paidNoAds();
+const ageAllowsAds = () => !window.TaskFlowFirebase?.getUser?.()?.uid || window.TaskFlowAgeV172?.canUseAds?.() === true;
+const canShowAds = () => ageAllowsAds() && (window.TaskFlowNoAds?.canShowAds?.() ?? !paidNoAds());
 const nativeWidth = width => width / Math.max(1, window.devicePixelRatio || 1) + 'px';
 
 const PROMO_ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M9 5h10v10"/></svg>';
@@ -435,7 +436,7 @@ function createBanner(id, label) {
 }
 
 function mountBanners() {
-  const blocked = paidNoAds();
+  const blocked = paidNoAds() || !ageAllowsAds();
   for (const [id, label, selector, appendToPanel] of BANNER_PLACEMENTS) {
     let slot = document.getElementById(id);
     const anchor = blocked || !promosEnabled ? null : document.querySelector(selector);
@@ -459,7 +460,7 @@ function renderBanner(id, content, showPromo = true) {
   if (!slot) return false;
   if (!content) {
     delete slot.dataset.tfAdCode;
-    if (!promosEnabled || paidNoAds()) slot.remove();
+    if (!promosEnabled || paidNoAds() || !ageAllowsAds()) slot.remove();
     else if (!canShowAds()) renderReserved(slot);
     else if (showPromo) renderPromo(slot);
     else if (slot.childElementCount) {
@@ -948,6 +949,11 @@ for (const selector of ['.wrap', '#sideMenu', '#windowContainer', '#windowConten
   const area = document.querySelector(selector);
   if (area) layout.observe(area, {childList: true, attributes: true, attributeFilter: ['class', 'data-tf35-view']});
 }
+document.addEventListener('taskflow:age-updated', () => {
+  if (!ageAllowsAds()) { entry.close(true); interaction.close(true); }
+  queueMount();scheduleVerticalAds();
+});
+document.addEventListener('taskflow:firebase-auth-changed', () => {if(!ageAllowsAds()){entry.close(true);interaction.close(true)}queueMount();scheduleVerticalAds()});
 document.addEventListener('taskflow:noads-status-updated', () => {
   queueMount();
   scheduleVerticalAds();
