@@ -196,3 +196,9 @@ jobs:
 
       - name: Verificar avatar de Home en navegador real
         run: node tests/taskflow-home-avatar-v201-browser.mjs
+
+      - name: Verificar registro y protección de menores V203
+        run: node --test tests/taskflow-registration-v203.test.mjs
+
+      - name: Probar formulario real de registro V203
+        run: node tests/taskflow-registration-v203-browser.mjs

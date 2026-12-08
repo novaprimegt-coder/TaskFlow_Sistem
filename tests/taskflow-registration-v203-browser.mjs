@@ -1,0 +1,43 @@
+import {readFileSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const script=p=>read(p).replace(/<\/script/gi,'<\\/script');
+const compact=script('taskflow-v13051-profile-compact.js');
+assert.ok(compact.indexOf('form.append(createPane,loginPane,hiddenActions)')<compact.indexOf('window.TaskFlowRegistrationV203?.mount(createPane,actions)'));
+const dir=mkdtempSync(join(tmpdir(),'tf-v203-register-'));
+try{
+ const chrome=['google-chrome','chromium','chromium-browser'].find(bin=>spawnSync(bin,['--version'],{encoding:'utf8'}).status===0);
+ assert.ok(chrome,'Chrome requerido');
+ const delayedCompact=compact.replaceAll('window.TaskFlowRegistrationV203?.mount(createPane,actions);','').replaceAll("window.TaskFlowRegistrationV203?.mount(pane,pane.querySelector('.tf-profile-actions'));",'');
+ const fixture='<!doctype html><meta charset="utf-8"><body><div id="tfProfileOverlay"><div id="tfProfileAuthForm"><div class="tf-profile-field"><label for="tfProfileName">Nombre visible</label><input id="tfProfileName"></div><div class="tf-profile-field"><input id="tfProfileEmail" type="email"></div><div class="tf-profile-field"><input id="tfProfilePassword" type="password"></div><div class="tf-profile-actions"><button id="tfProfileSignIn">Entrar</button><button id="tfProfileCreate">Crear</button></div><button id="tfProfileReset">Recuperar</button></div></div><output id="result">PENDING</output><script>window.TaskFlowFirebase={getUser:()=>null};let calls=0;window.fetch=async()=>{calls++;return new Response(JSON.stringify({country:"GT",region:"Huehuetenango"}))};</script><script>'+script('taskflow-registration-v203.js')+'</script><script>'+delayedCompact+'</script>';
+ const scenario=`
+ const wait=async f=>{for(let i=0;i<100;i++){if(f())return;await new Promise(r=>setTimeout(r,30))}throw Error('Formulario no disponible')};
+ const check=(v,m)=>{if(!v)throw Error(m)};
+ (async()=>{await wait(()=>document.getElementById('tf203Age'));
+ const $=id=>document.getElementById(id),api=window.TaskFlowRegistrationV203;
+ $('tf13051CreateTab').click();
+ check($('tf130119CreatePanel').contains($('tf203Fields')),'Campos fuera de registro');
+ check(!($('tf130119LoginPanel').contains($('tf203Fields'))),'Campos en login');
+ check($('tf203Country').readOnly&&$('tf203Region').readOnly,'Ubicación editable');
+ $('tf203Age').value='16';$('tf203Age').dispatchEvent(new Event('input'));$('tf203Gender').value='male';
+ check($('tf203Locate').disabled&&!api.readForm().locationConsent,'Ubicación activada para menor');
+ check(api.readForm().ok,'Edad válida rechazada');
+ $('tf203Age').value='21';$('tf203Age').dispatchEvent(new Event('input'));
+ $('tf203Locate').click();await wait(()=>$('tf203Region').value==='Huehuetenango');
+ check($('tf203Country').value==='Guatemala','País incorrecto');
+ check(calls===1,'Detección repetida');
+ $('tf203Locate').click();check($('tf203Region').value==='No disponible','Revocación no limpia ubicación');
+ $('tf13051LoginTab').click();check($('tf130119CreatePanel').hidden,'Registro visible en login');
+ $('tf13051CreateTab').click();check(document.querySelectorAll('#tf203Fields').length===1,'Formulario duplicado');
+ $('result').textContent='TF_REGISTRATION_PASS';
+ })().catch(e=>document.getElementById('result').textContent='FAIL: '+e.message);`;
+ const html=fixture+'<script>'+scenario+'</script></body>';
+ const path=join(dir,'fixture.html');writeFileSync(path,html);
+ const run=spawnSync(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--window-size=390,844','--user-data-dir='+join(dir,'chrome'),'--virtual-time-budget=6000','--dump-dom','file://'+path],{encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024});
+ assert.equal(run.status,0,run.error?.message||run.stderr);
+ assert.equal(run.stdout.match(/<output id="result">([^<]*)<\/output>/)?.[1],'TF_REGISTRATION_PASS');
+ console.log('OK: formulario real montado, registro/login separados, edad, género, detección simulada y revocación.');
+}finally{rmSync(dir,{recursive:true,force:true})}

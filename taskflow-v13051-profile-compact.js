@@ -21,7 +21,7 @@ function loggedIn(){const box=$('tfProfileUserBox');let u=null;try{u=window.Task
 function wrapInput(id,icon,eye){const input=$(id);if(!input||input.closest('.tf13051-input-shell'))return;const shell=document.createElement('div');shell.className='tf13051-input-shell';input.parentNode.insertBefore(shell,input);const i=document.createElement('span');i.className='tf13051-input-icon';i.innerHTML=icon;shell.append(i,input);if(eye){const b=document.createElement('button');b.type='button';b.className='tf13051-eye';const update=()=>{const visible=input.type==='text';b.innerHTML=visible?SVG.eyeOpen:SVG.eye;b.setAttribute('aria-pressed',visible?'true':'false');b.setAttribute('aria-label',visible?'Ocultar contraseña':'Mostrar contraseña');b.setAttribute('title',visible?'Contraseña visible':'Contraseña oculta');b.classList.toggle('is-visible',visible)};b.onclick=()=>{input.type=input.type==='password'?'text':'password';update()};update();shell.appendChild(b)}}
 function setMode(v){mode=v==='login'?'login':'create';const o=$('tfProfileOverlay');if(!o)return;o.classList.toggle('tf13051-auth-create',mode==='create');o.classList.toggle('tf13051-auth-login',mode==='login');const intro=$('tf13051AuthIntro');if(intro)intro.textContent=mode==='create'?'Crea tu cuenta para comenzar a usar TaskFlow y sincronizar tus datos en todos tus dispositivos.':'Inicia sesión para continuar en TaskFlow y mantener tus datos sincronizados en todos tus dispositivos.';const register=$('tf130119CreatePanel'),login=$('tf130119LoginPanel');if(register){register.hidden=mode!=='create';register.setAttribute('aria-hidden',String(mode!=='create'))}if(login){login.hidden=mode!=='login';login.setAttribute('aria-hidden',String(mode!=='login'))}}
 function ensureSeparateAuth(){
- const form=$('tfProfileAuthForm');if(!form||$('tf130119CreatePanel'))return;
+ const form=$('tfProfileAuthForm');if(!form)return;if($('tf130119CreatePanel')){const pane=$('tf130119CreatePanel');window.TaskFlowRegistrationV203?.mount(pane,pane.querySelector('.tf-profile-actions'));return;}
  const fields=Array.from(form.querySelectorAll(':scope > .tf-profile-field'));
  const actions=form.querySelector(':scope > .tf-profile-actions');
  const origSign=$('tfProfileSignIn'),origReset=$('tfProfileReset');
@@ -38,6 +38,7 @@ function ensureSeparateAuth(){
  fields.forEach(el=>createPane.appendChild(el));
  createPane.appendChild(actions);
  form.append(createPane,loginPane,hiddenActions);
+ window.TaskFlowRegistrationV203?.mount(createPane,actions);
  const emailBlock=document.createElement('div');
  emailBlock.className='tf-profile-field tf130119-login-field';
  const emailLabel=document.createElement('label');emailLabel.htmlFor='tf130119LoginEmail';emailLabel.textContent='Correo electrónico';
