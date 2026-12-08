@@ -47,7 +47,7 @@ function ensure(){
  if(photo)photo.before(panel);else ageRow.after(panel);
  nameButton.addEventListener('click',()=>open('name'));
  emailButton.addEventListener('click',()=>open('email'));
- ageButton.addEventListener('click',()=>{close();const ok=window.TaskFlowAgeV172?.editAge?.();if(!ok)message('No se pudo abrir el selector. Inicia sesión e inténtalo de nuevo.','error')});
+ ageButton.addEventListener('click',()=>{close();const ok=window.TaskFlowAgeV172?.editAge?.();const status=$('tfProfileMessage');if(!ok&&status)status.textContent='No se pudo abrir el selector. Comprueba que tu sesión esté activa e inténtalo de nuevo.'});
  $('tfpeCancel').addEventListener('click',close);
  $('tfpeSaveName').addEventListener('click',()=>{void saveName()});
  $('tfpeSaveEmail').addEventListener('click',()=>{void sendEmailChange()});
@@ -130,6 +130,7 @@ function update(){
 }
 async function refresh(){
  const uid=user()?.uid;if(!uid)return;
+ if(window.TaskFlowAgeV172?.isAgePending?.())void window.TaskFlowAgeV172?.checkAccount?.(uid);
  const now=Date.now();if(now-refreshAt<12000)return;refreshAt=now;
  try{await auth()?.refreshAccountProfile?.();if(user()?.uid!==uid)return;update();}
  catch(_){/* El perfil continúa operativo sin conexión; no se altera ningún dato. */}

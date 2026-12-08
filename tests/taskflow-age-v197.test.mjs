@@ -76,9 +76,9 @@ test('El mensaje no atribuye a Internet un error del servidor',()=>{
  assert.doesNotMatch(h.api.failureMessage({status:503}),/Conéctate a Internet/);
 });
 test('Cargador y caché entregan el módulo actualizado',()=>{
- assert.ok(read('t57/runtime-24.txt').includes('198-age-resilience'));
- assert.ok(read('index.html').includes('192-rutinas-reloj-cierre-age198'));
- assert.ok(read('taskflow-offline-sw.js').includes('t159-edad-v198'));
+ assert.ok(read('t57/runtime-24.txt').includes('199-age-edit-sync'));
+ assert.ok(read('index.html').includes('192-rutinas-reloj-cierre-age199'));
+ assert.ok(read('taskflow-offline-sw.js').includes('t160-perfil-v199'));
 });
 
 test('La caída del servicio permite continuar con edad declarada pendiente y sin publicidad',async()=>{
@@ -120,4 +120,63 @@ test('Los módulos publicitarios respetan el estado de edad',()=>{
   assert.ok(js.includes('TaskFlowAgeV172?.canUseAds?.()'),path);
   assert.ok(js.includes('taskflow:age-updated'),path);
  }
+});
+
+test('Editar abre inmediatamente aunque una comprobación de edad esté en curso',async()=>{
+ let down=true,serverAge=null,deliver,started;
+ const h=harness(async(url,opt)=>{
+  if(down)return response({},503);
+  if(url.endsWith('/set')){serverAge=JSON.parse(opt.body).age;return response({ok:true,age:serverAge})}
+  if(started){const signal=started;started=null;return new Promise(resolve=>{deliver=resolve;signal()})}
+  return response({age:serverAge,consentSaved:false});
+ });
+ await h.api.checkAccount('userA');h.api.updateValue(21);await h.api.confirm();
+ down=false;const ready=new Promise(r=>started=r);const syncing=h.api.checkAccount('userA');
+ await ready;assert.equal(h.api.editAge(),true);
+ assert.equal(h.elements.tfAgeTitle.textContent,'Editar edad');
+ assert.equal(h.elements.tfAgeValue.value,'21');
+ h.api.updateValue(22);
+ deliver(response({age:null,consentSaved:false}));await syncing;
+ assert.equal(h.elements.tfAgeOverlay.hidden,false);
+ assert.equal(h.elements.tfAgeValue.value,'22');
+ await h.api.confirm();
+ assert.equal(serverAge,22);assert.equal(h.api.getVerifiedAge(),22);
+ assert.equal(h.api.isAgePending(),false);assert.equal(h.elements.tfAgeOverlay.hidden,true);
+});
+test('Editar edad pendiente durante caída conserva el nuevo valor sin darlo por sincronizado',async()=>{
+ const h=harness(async()=>response({},503));
+ await h.api.checkAccount('userA');h.api.updateValue(21);await h.api.confirm();
+ assert.equal(h.api.editAge(),true);assert.equal(h.elements.tfAgeValue.value,'21');
+ h.api.updateValue(23);await h.api.confirm();
+ assert.equal(h.api.getDeclaredAge(),23);assert.equal(h.api.isAgePending(),true);
+ assert.equal(h.api.getVerifiedAge(),null);assert.equal(h.api.canUseAds(),false);
+});
+test('Una escritura previa en vuelo no sustituye la edición posterior',async()=>{
+ let down=true,serverAge=null,release,started;
+ const h=harness(async(url,opt)=>{
+  if(down)return response({},503);
+  if(url.endsWith('/set')){
+   const value=JSON.parse(opt.body).age;
+   if(started){const signal=started;started=null;await new Promise(r=>{release=r;signal()})}
+   serverAge=value;return response({ok:true,age:serverAge});
+  }
+  return response({age:serverAge,consentSaved:false});
+ });
+ await h.api.checkAccount('userA');h.api.updateValue(21);await h.api.confirm();
+ down=false;const ready=new Promise(r=>started=r);const syncing=h.api.checkAccount('userA');await ready;
+ assert.equal(h.api.editAge(),true);h.api.updateValue(24);
+ const saving=h.api.confirm();release();await syncing;await saving;
+ assert.equal(serverAge,24);assert.equal(h.api.getVerifiedAge(),24);assert.equal(h.api.isAgePending(),false);
+});
+test('El panel de analítica se inserta antes de la fila directa, no del botón anidado',()=>{
+ const code=read('taskflow-ads-audience-v178.js').replace('Object.freeze({refresh:load})','Object.freeze({refresh:load,insertBeforeProfileAction})');
+ const window={},document={readyState:'loading',addEventListener(){}};
+ vm.runInNewContext(code,{window,document});
+ const insert=window.TaskFlowAdsAudienceV178.insertBeforeProfileAction;
+ const box={children:[],insertBefore(node,anchor){if(anchor.parentNode!==this)throw Error('NotFoundError');this.children.splice(this.children.indexOf(anchor),0,node);node.parentNode=this}};
+ const action={parentNode:box},button={parentNode:action},panel={};box.children=[action];
+ assert.throws(()=>box.insertBefore({},button),/NotFoundError/);
+ assert.equal(insert(box,button,panel),true);assert.deepEqual(box.children,[panel,action]);
+ assert.equal(insert(box,{parentNode:null},{}),false);
+ assert.deepEqual(box.children,[panel,action]);
 });

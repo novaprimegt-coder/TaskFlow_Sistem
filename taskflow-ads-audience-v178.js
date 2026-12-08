@@ -36,6 +36,13 @@ async function request(path,payload){
   return data;
  }finally{clearTimeout(t)}
 }
+// El botón de salida puede estar dentro de una fila de perfil.
+function insertBeforeProfileAction(box,out,wrap){
+ let anchor=out;
+ while(anchor&&anchor.parentNode!==box)anchor=anchor.parentNode;
+ if(!anchor)return false;
+ box.insertBefore(wrap,anchor);return true;
+}
 function build(){
  if($('tfAudienceV178'))return;
  const box=$('tfProfileUserBox'),out=$('tfProfileSignOut');
@@ -53,7 +60,7 @@ function build(){
  '<div class="tf-aud-actions"><button type="button" id="tfAudSave">Guardar autorizaciones</button>'+
  '<button type="button" id="tfAudForget">Eliminar actividad y región</button></div>'+
  '<small id="tfAudMsg" role="status" aria-live="polite">Sin autorización no se registran minutos de actividad.</small>';
- box.insertBefore(wrap,out);
+ if(!insertBeforeProfileAction(box,out,wrap))return;
  $('tfAudArea').addEventListener('change',e=>{$('tfAudFields').hidden=!e.target.checked});
  $('tfAudCountry').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,2)});
  $('tfAudSave').addEventListener('click',()=>void save());
