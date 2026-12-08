@@ -264,7 +264,7 @@ html body #tfProfileOverlay.tf-profile-overlay .tf-profile-userrow strong {
 }
 html body #tfProfileOverlay.tf-profile-overlay .tf-profile-photo-tools {
   display: grid !important;
-  grid-template-columns: 49px minmax(0,1fr) auto !important;
+  grid-template-columns: 68px minmax(0,1fr) auto !important;
   grid-template-rows: auto !important;
   align-items: center !important;
   gap: 10px !important;
@@ -275,8 +275,8 @@ html body #tfProfileOverlay.tf-profile-overlay .tf-profile-photo-tools > span {d
 #tfProfileOverlay .tf-profile-photo-tools > img.tf13051-photo-preview[hidden] {display:none !important;}
 #tfProfileOverlay .tf-profile-photo-tools:has(> img[hidden])::before {
   content:'';
-  width: 46px;
-  height: 46px;
+  width: 64px;
+  height: 64px;
   grid-area: 1 / 1;
   border-radius: 14px;
   border: 1px solid #508fa5;
@@ -284,8 +284,8 @@ html body #tfProfileOverlay.tf-profile-overlay .tf-profile-photo-tools > span {d
 }
 html body #tfProfileOverlay.tf-profile-overlay .tf13051-photo-preview {
   grid-area: 1 / 1;
-  width: 46px !important;
-  height: 46px !important;
+  width: 64px !important;
+  height: 64px !important;
   border-radius: 14px !important;
   object-fit: cover !important;
   border-color: #5ebbd4 !important;
@@ -318,7 +318,7 @@ html body #tfProfileOverlay.tf-profile-overlay .tf13051-action-row.tf13051-orang
 html body #tfProfileOverlay.tf-profile-overlay .tf13051-action-copy span { color: #c3d3ef !important; }
 @media (max-width: 410px) {
   html body #tfProfileOverlay.tf-profile-overlay .tf-profile-photo-tools {
-    grid-template-columns: 48px minmax(0,1fr) !important;
+    grid-template-columns: 68px minmax(0,1fr) !important;
     grid-template-rows: auto auto !important;
     gap: 8px 11px !important;
   }
