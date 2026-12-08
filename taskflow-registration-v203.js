@@ -59,7 +59,7 @@ async function detect(){
  }catch(_){if(epoch===geoEpoch)$('tf203GeoNote').textContent='No se pudo detectar la zona. Puedes crear la cuenta sin ubicación.'}
 }
 function mount(pane,actions){
- if(!pane||!actions||$('tf203Fields'))return;
+ if(!pane?.isConnected||!actions||actions.parentNode!==pane||$('tf203Fields'))return;
  const label=document.querySelector('label[for="tfProfileName"]');if(label)label.textContent='Nombres';
  const wrap=document.createElement('div');wrap.id='tf203Fields';
  wrap.innerHTML='<div class="tf-profile-field"><label for="tf203Age">Edad</label><input id="tf203Age" type="number" min="13" max="120" step="1" required inputmode="numeric" placeholder="Tu edad"></div>'+

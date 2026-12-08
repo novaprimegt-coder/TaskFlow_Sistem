@@ -84,7 +84,7 @@ const policyMarkup = `<section class="policy-page" id="policyPage" aria-hidden="
                             <li>Puntos, EXP, niveles, rangos, rachas, penalizaciones y recompensas.</li>
                             <li>Estado de la misión económica diaria de Q100 y progreso del ciclo de la tienda.</li>
                             <li>Preferencias y otros datos necesarios para conservar el progreso personal.</li>
-                            <li>Si creas una cuenta: nombres, correo, edad declarada, género (puedes elegir no indicarlo) y país y región aproximados si autorizas la detección. Estos datos de registro no se utilizan para publicidad. La edad declarada no se verifica mediante documentos.</li>
+                            <li>Si creas una cuenta: nombres, correo, edad declarada, género (puedes elegir no indicarlo) y país y región aproximados si autorizas la detección. El género y la ubicación de registro no se utilizan para publicidad. La edad declarada no se verifica mediante documentos; se aplica el consentimiento publicitario independiente descrito en esta política.</li>
                         </ul>
                         <p>No deben registrarse contraseñas bancarias, números completos de tarjeta, claves privadas, PIN, credenciales financieras ni documentos de identidad en campos de notas o textos personales.</p>
                     </section>

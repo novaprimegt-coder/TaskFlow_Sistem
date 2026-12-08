@@ -37,8 +37,8 @@ function ensureSeparateAuth(){
  hiddenActions.append(origSign,origReset);
  fields.forEach(el=>createPane.appendChild(el));
  createPane.appendChild(actions);
- window.TaskFlowRegistrationV203?.mount(createPane,actions);
  form.append(createPane,loginPane,hiddenActions);
+ window.TaskFlowRegistrationV203?.mount(createPane,actions);
  const emailBlock=document.createElement('div');
  emailBlock.className='tf-profile-field tf130119-login-field';
  const emailLabel=document.createElement('label');emailLabel.htmlFor='tf130119LoginEmail';emailLabel.textContent='Correo electrónico';
