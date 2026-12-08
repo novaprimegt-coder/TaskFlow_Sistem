@@ -45,3 +45,19 @@
 #tfProfileOverlay #tf205Detect{min-height:44px;border:1px solid #42b3c7;border-radius:12px;background:#14506a;color:#e7faff;font:700 13px system-ui,sans-serif;cursor:pointer}
 #tfProfileOverlay #tf205Detect:disabled{opacity:.5;cursor:default}
 #tfProfileOverlay #tf203Fields .tf205-location{align-items:center!important}
+
+/* V207: modal de datos con el mismo sistema visual de edad. */
+#tfpePanel{margin:0!important;border:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;min-width:0!important}
+#tfpePanel:not([open]),#tfpePanel[hidden],#tfpePanel .tfpe-form[hidden]{display:none!important}
+#tfpePanel::backdrop{background:#020616d9}
+#tfpePanel .tfpe-form{display:grid;gap:11px;min-width:0;text-align:left}
+#tfpePanel .tfpe-form input{box-sizing:border-box!important;width:100%!important;min-width:0!important;min-height:54px!important;padding:12px!important;border:1px solid #438c9b!important;border-radius:14px!important;background:#071a36!important;color:#e7faff!important;font:600 16px system-ui,sans-serif!important}
+#tfpePanel .tfpe-form input:focus-visible{outline:2px solid #b6efff!important;outline-offset:2px!important}
+#tfpePanel .tfpe-form label{letter-spacing:.07em!important;text-align:center!important}
+#tfpePanel .tfpe-note{margin:0!important;font:500 12px/1.5 system-ui,sans-serif!important;color:#b9c6dc!important;text-align:center}
+#tfpePanel .tfpe-save{margin-top:7px}
+#tfpePanel .tfpe-message{min-height:15px;margin:12px 0 0!important;font:600 12px/1.5 system-ui,sans-serif!important;color:#b9c6dc!important}
+#tfpePanel .tfpe-message:empty{display:none!important}
+#tfpePanel .tfpe-message[data-tone=error]{color:#ffc0cc!important}
+#tfpePanel .tfpe-message[data-tone=ok]{color:#6df6bd!important}
+#tfpePanel #tfpeCancel{margin-top:12px!important}

@@ -62,7 +62,7 @@ body{min-height:100dvh}
 <div id="tfBoot" role="alert" aria-live="assertive" hidden><div class="tfCard"><p class="tfErr" id="tfErr">No fue posible iniciar TaskFlow. Comprueba tu conexión y vuelve a intentarlo.</p><button class="tfRetry" type="button" onclick="location.reload()">Reintentar</button></div></div>
 
 <script src="./taskflow-microslats.js?v=3-fhd-touch-20261107" defer></script>
-<script src="./taskflow-policies-v161.js?v=206"></script>
+<script src="./taskflow-policies-v161.js?v=207"></script>
 <script id="tfSplashParticleScript" src="./taskflow-splash-particles-v156.js" async></script>
 <script>
 (async function(){
@@ -142,7 +142,7 @@ try{
  const texts=new Array(parts.length);
  let next=0;
  async function loadPart(p){
-   const version=p==='t57/runtime-00.txt'?'?v=177-aprendizaje-clics':/^t57\/runtime-0[012]\.txt$/.test(p)?'?v=63-no-splash-assets-20261106':p==='t57/runtime-06.txt'?'?v=173-perfil-editable-autenticacion-reg206':p==='t57/runtime-24.txt'?'?v=192-rutinas-reloj-cierre-age199-reg206':p==='t57/runtime-03.txt'?'?v=192-rutinas-inicio-cierre':p==='t57/runtime-19.txt'?'?v=195-iconos-precision-age199-avatar201-v202':p==='t57/runtime-09.txt'?'?v=158-vector-catalog-20261111':'?v=57-ads21-paypal6-dailyfix1';
+   const version=p==='t57/runtime-00.txt'?'?v=177-aprendizaje-clics':/^t57\/runtime-0[012]\.txt$/.test(p)?'?v=63-no-splash-assets-20261106':p==='t57/runtime-06.txt'?'?v=173-perfil-editable-autenticacion-reg206':p==='t57/runtime-24.txt'?'?v=192-rutinas-reloj-cierre-age199-reg206-profile207':p==='t57/runtime-03.txt'?'?v=192-rutinas-inicio-cierre':p==='t57/runtime-19.txt'?'?v=195-iconos-precision-age199-avatar201-profile207':p==='t57/runtime-09.txt'?'?v=158-vector-catalog-20261111':'?v=57-ads21-paypal6-dailyfix1';
    const url='./'+p+version;
    for(let attempt=0;attempt<2;attempt++){
      const controller=new AbortController();
