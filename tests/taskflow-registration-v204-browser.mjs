@@ -27,11 +27,12 @@ try{
  $('tf203Age').value='21';$('tf203Age').dispatchEvent(new Event('input'));
  check($('tf203Locate').checked&&calls===0,'Detección no preparada o iniciada sin autorización');
  check(!api.readForm().ok,'Adulto sin región autorizado');
- $('tf205Detect').click();await wait(()=>$('tf203Region').value==='Huehuetenango');
+ const auto=await api.prepare();check(auto.ok,'Crear cuenta no completa detección automáticamente');
  check($('tf203Country').value==='Guatemala','País incorrecto');
  check(calls===2,'No usó fuente alternativa');
  check(api.readForm().ok&&api.readForm().locationConsent,'Región no confirmada');
  $('tf203Locate').click();check($('tf203Region').value==='No disponible'&&!api.readForm().ok,'Revocación no limpia ubicación o permite registro adulto');
+ check(!(await api.prepare()).ok&&calls===2,'Detección desactivada inició peticiones o permitió registro');
  $('tf203Locate').click();networkDown=true;$('tf205Detect').click();await wait(()=>$('tf205Detect').textContent==='Reintentar detección');
  check(!api.readForm().ok&&$('tf203Region').value==='No disponible','Fallo de red aceptado como región');
  networkDown=false;$('tf205Detect').click();await wait(()=>$('tf203Region').value==='Huehuetenango');

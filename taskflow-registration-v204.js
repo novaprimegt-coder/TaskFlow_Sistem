@@ -1,4 +1,4 @@
-/* V204: exclusivamente registro de cuenta. La edad continúa usando el módulo existente. */
+/* V206: registro de cuenta, detección al continuar y consulta privada de región autorizada. */
 (function(){
 'use strict';
 if(window.TaskFlowRegistrationV204)return;
@@ -8,6 +8,7 @@ const genders=['female','male','other','undisclosed'];
 const ageValid=n=>Number.isInteger(n)&&n>=13&&n<=120;
 let geoEpoch=0,detected=null,inflight=null,detecting=false,adultBefore=false;
 const newGenders=['male','female'];
+let preparing=null;
 function readForm(){
  const age=Number($('tf203Age')?.value),gender=$('tf203Gender')?.querySelector('input:checked')?.value;
  if(!ageValid(age))return {ok:false,message:'Indica una edad entre 13 y 120 años.'};
@@ -50,7 +51,7 @@ function updateAge(){
  else if(!adultBefore){toggle.checked=true;clearGeo()}
  adultBefore=allowed;
  btn.disabled=!allowed||!toggle.checked||detecting;
- $('tf203GeoNote').textContent=!ageValid(age)?'Indica primero tu edad.':!allowed?'Para menores no se registra ubicación.':detected?'Zona aproximada detectada.':'Activa la detección y pulsa Detectar ubicación. Usamos la zona de tu conexión (Supabase y, si es necesario, GeoJS), sin GPS ni dirección.';
+ $('tf203GeoNote').textContent=!ageValid(age)?'Indica primero tu edad.':!allowed?'Para menores no se registra ubicación.':detected?'Zona aproximada detectada.':'Al pulsar Crear cuenta o Detectar ubicación autorizas la estimación de país y región de tu conexión (Supabase o GeoJS). Sin GPS ni dirección.';
 }
 async function detect(){
  if(detecting||!$('tf203Locate')?.checked||Number($('tf203Age')?.value)<18)return;
@@ -68,6 +69,30 @@ async function detect(){
   btn.textContent='Volver a detectar';
  }catch(_){if(epoch===geoEpoch){$('tf203GeoNote').textContent='No se pudo detectar tu región. Comprueba tu conexión y vuelve a intentarlo.';btn.textContent='Reintentar detección'}}
  finally{if(epoch===geoEpoch){detecting=false;btn.disabled=!$('tf203Locate')?.checked}}
+}
+async function prepare(){
+ const initial=readForm();
+ if(initial.ok)return initial;
+ const age=Number($('tf203Age')?.value),gender=$('tf203Gender')?.querySelector('input:checked')?.value;
+ if(!ageValid(age)||!newGenders.includes(gender)||age<18||!$('tf203Locate')?.checked)return initial;
+ if(preparing)return preparing;
+ if(detecting)return initial;
+ preparing=(async()=>{await detect();return readForm()})();
+ try{return await preparing}finally{preparing=null}
+}
+async function getOwnRegion(){
+ const uid=user()?.uid;
+ if(!uid||window.TaskFlowAgeV172?.canUseAds?.()!==true)return null;
+ try{
+  const token=await window.TaskFlowFirebase.getIdToken(false);
+  if(!token||user()?.uid!==uid||window.TaskFlowAgeV172?.canUseAds?.()!==true)return null;
+  const name='projects/taskflow-b0ece/databases/(default)/documents/users/'+encodeURIComponent(uid)+'/profile/registrationV204';
+  const res=await fetch('https://firestore.googleapis.com/v1/'+name,{headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)});
+  if(!res.ok||user()?.uid!==uid||window.TaskFlowAgeV172?.canUseAds?.()!==true)return null;
+  const doc=await res.json();
+  if(user()?.uid!==uid||window.TaskFlowAgeV172?.canUseAds?.()!==true||doc.fields?.locationConsent?.booleanValue!==true)return null;
+  return validRegion({country:doc.fields?.country?.stringValue,region:doc.fields?.region?.stringValue});
+ }catch{return null}
 }
 function mount(pane,actions){
  if(!pane?.isConnected||!actions||actions.parentNode!==pane||$('tf203Fields'))return;
@@ -107,7 +132,7 @@ async function flush(){
  const job={uid,promise:null};job.promise=(async()=>{try{if(await save(uid,data)){if(user()?.uid===uid&&localStorage.getItem(PREFIX+uid)===JSON.stringify(data))localStorage.removeItem(PREFIX+uid);return true}return false}catch(_){return false}finally{if(inflight===job)inflight=null}})();inflight=job;return job.promise;
 }
 async function saveNew(form){
- const uid=user()?.uid;if(!uid||!ageValid(form.age)||!genders.includes(form.gender))return false;
+ const uid=user()?.uid;if(!uid||!ageValid(form.age)||!newGenders.includes(form.gender))return false;
  const allow=form.age>=18&&form.locationConsent===true;
  if(form.age>=18&&(!allow||!validRegion(form)))return false;
  const data={gender:form.gender,locationConsent:allow,country:allow&&/^[A-Z]{2}$/.test(form.country)?form.country:'',region:allow&&typeof form.region==='string'&&form.region.length<=100?form.region:''};
@@ -126,6 +151,6 @@ function start(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void flush()});
  void flush();
 }
-window.TaskFlowRegistrationV204=Object.freeze({mount,readForm,saveNew,flush});
+window.TaskFlowRegistrationV204=Object.freeze({mount,readForm,prepare,getOwnRegion,saveNew,flush});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
