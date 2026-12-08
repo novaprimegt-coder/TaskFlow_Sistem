@@ -124,3 +124,88 @@ html body .policy-page .policy-overview-icon.privacy {color:#81dfc8!important}
 html body .policy-page .policy-overview-icon.progress {color:#9fc9ff!important}
 html body .policy-page .policy-overview-icon.rewards {color:#f1ce87!important}
 html body .policy-page .policy-overview-icon.responsibility {color:#cbb1f6!important}
+
+/* V211: solamente ventanas de reinicio y eliminación. */
+html body #tfResetModalV120.tf120-overlay.open {
+ background:radial-gradient(ellipse at 50% 7%,#214b526e,transparent 56%),linear-gradient(150deg,#101e36,#070c1d 72%)!important;
+}
+html body #tfDeleteModalV120.tf120-overlay.open {
+ background:radial-gradient(ellipse at 50% 7%,#64284270,transparent 56%),linear-gradient(150deg,#211a36,#080c1e 72%)!important;
+}
+html body #tfResetModalV120 .tf120-card {
+ background:radial-gradient(ellipse at 95% 0%,#26536d62,transparent 44%),linear-gradient(150deg,#142e43,#111d35 52%,#181d38)!important;
+ border-color:#548d9f!important;
+ box-shadow:0 25px 65px #0009,0 0 30px #319b9b26,inset 0 1px #b6faff27!important;
+}
+html body #tfDeleteModalV120 .tf120-card {
+ background:radial-gradient(ellipse at 95% 0%,#72334a68,transparent 45%),linear-gradient(150deg,#30233d,#171c35 50%,#111a30)!important;
+ border-color:#a05a78!important;
+ box-shadow:0 25px 65px #0009,0 0 30px #f45b7d20,inset 0 1px #ffd2e124!important;
+}
+html body #tfResetModalV120 .tf120-head {
+ background:linear-gradient(120deg,#154d58,#203956 64%,#303052)!important;
+ border-bottom-color:#4b7c91!important;
+}
+html body #tfDeleteModalV120 .tf120-head {
+ background:linear-gradient(120deg,#592c46,#332b4a 64%,#272c49)!important;
+ border-bottom-color:#a05a78!important;
+}
+html body #tfResetModalV120 .tf120-head h2 {color:#d9fff5!important}
+html body #tfDeleteModalV120 .tf120-head h2 {color:#ffe1e8!important}
+html body :is(#tfResetModalV120,#tfDeleteModalV120) .tf120-head p {color:#d0d9ea!important}
+html body #tfResetModalV120 .tf120-icon {background:linear-gradient(150deg,#216b72,#203d5b)!important;border-color:#66d9cf!important;color:#7ef9e8!important}
+html body #tfDeleteModalV120 .tf120-icon {background:linear-gradient(150deg,#853953,#4b294a)!important;border-color:#f17c98!important;color:#ffb1c3!important}
+html body :is(#tfResetModalV120,#tfDeleteModalV120) .tf120-close {background:linear-gradient(150deg,#394863,#252c47)!important;border-color:#7a89a9!important}
+html body #tfResetModalV120 .tf120-zero {
+ background:linear-gradient(120deg,#18575c,#164050 62%,#1b354d)!important;
+ border-color:#58b9b5!important;
+ box-shadow:inset 0 1px #b3ffec29,0 5px 14px #07152055!important;
+}
+html body #tfResetModalV120 .tf120-zero-leading {background:linear-gradient(145deg,#22646b,#1b3b54)!important;border-color:#5cb8b4!important;color:#a3f3ec!important}
+html body #tfResetModalV120 .tf120-zero-copy span {color:#acf7e5!important}
+html body #tfResetModalV120 .tf120-zero-copy small {color:#d2e9ec!important}
+html body #tfResetModalV120 .tf120-zero strong {color:#82ffe7!important}
+html body #tfResetModalV120 .tf120-box {background:linear-gradient(130deg,#304364,#232d4b)!important;border-color:#718bc0!important}
+html body #tfResetModalV120 .tf120-box span {color:#d3dff2!important}
+html body #tfResetModalV120 .tf120-keep > div:first-child {background:linear-gradient(130deg,#194e43,#183341)!important;border-color:#53b595!important;color:#d2f2e5!important}
+html body #tfResetModalV120 .tf120-keep > div:first-child b {color:#91f5c4!important}
+html body #tfResetModalV120 .tf120-keep > div:last-child {background:linear-gradient(130deg,#5d2c44,#35263f)!important;border-color:#cb6b8c!important;color:#f2d8e0!important}
+html body #tfResetModalV120 .tf120-keep > div:last-child b {color:#ffb7c8!important}
+html body #tfResetModalV120 .tf120-action {background:linear-gradient(115deg,#f6c36a,#efab4e 55%,#e49a40)!important;border-color:#ffda93!important;box-shadow:0 6px 20px #e9a64c32,inset 0 1px #fff5c966!important}
+html body #tfResetModalV120 .tf120-action :is(.tf120-cta-label,.tf120-cta-icon) {color:#302314!important}
+html body #tfDeleteModalV120 .tf120-warning {background:linear-gradient(135deg,#652d48,#43283f 65%,#31253f)!important;border-color:#d47592!important;color:#f0dce6!important}
+html body #tfDeleteModalV120 .tf120-warning strong {color:#ffe2ea!important}
+html body #tfDeleteModalV120 .tf120-warning::before {background:#823c55!important;color:#ffd1de!important;border-color:#f09ab1!important}
+html body #tfDeleteModalV120 .tf120-field label {color:#ebc8dc!important}
+html body #tfDeleteModalV120 .tf120-field-help {color:#c9d3e7!important}
+html body #tfDeleteModalV120 .tf120-field-shell input {background:linear-gradient(130deg,#26324d,#222940)!important;border-color:#7a678e!important;color:#f9f3ff!important}
+html body #tfDeleteModalV120 .tf120-field-shell input::placeholder {color:#adb4cf!important}
+html body #tfDeleteModalV120 .tf120-field-shell input:focus {border-color:#e8a0bd!important;box-shadow:0 0 0 2px #d5789d30!important}
+html body #tfDeleteModalV120 .tf120-field-icon {color:#d3add2!important}
+html body #tfDeleteModalV120 .tf120-delete:not(:disabled) {background:linear-gradient(120deg,#aa2947,#c73955 56%,#ad284a)!important;border-color:#ff9fb2!important;color:#fff!important;box-shadow:0 6px 20px #e34a673b,inset 0 1px #ffd6e34a!important}
+html body #tfDeleteModalV120 .tf120-delete:disabled {background:linear-gradient(120deg,#583345,#472e43)!important;border-color:#8b5a72!important;color:#e4c6d4!important;box-shadow:none!important}
+
+/* V211: centrado geométrico de iconos; únicamente estos dos diálogos. */
+html body :is(#tfResetModalV120,#tfDeleteModalV120) :is(.tf120-icon,.tf120-close,.tf120-zero-leading,.tf120-cta-icon,.tf120-field-icon,.tf120-field-toggle) {
+ display:grid!important;place-items:center!important;
+ box-sizing:border-box!important;padding:0!important;margin:0!important;
+ line-height:1!important;
+}
+html body :is(#tfResetModalV120,#tfDeleteModalV120) :is(.tf120-icon,.tf120-close,.tf120-zero-leading,.tf120-cta-icon) {
+ align-self:center!important;justify-self:center!important;
+}
+html body :is(#tfResetModalV120,#tfDeleteModalV120) :is(.tf120-icon,.tf120-zero-leading,.tf120-cta-icon,.tf120-field-icon,.tf120-field-toggle) > svg {
+ display:block!important;align-self:center!important;justify-self:center!important;
+ margin:0!important;padding:0!important;position:static!important;transform:none!important;translate:none!important;
+}
+html body #tfResetModalV120 :is(.tf120-box,.tf120-keep > div)::before,
+html body #tfDeleteModalV120 .tf120-warning::before {
+ display:grid!important;place-items:center!important;box-sizing:border-box!important;
+ margin:0!important;padding:0!important;line-height:1!important;top:50%!important;transform:translateY(-50%)!important;
+}
+html body #tfDeleteModalV120 .tf120-delete::after {
+ display:grid!important;place-items:center!important;width:29px!important;height:29px!important;line-height:1!important;
+}
+html body #tfDeleteModalV120 .tf120-delete::before {
+ background-position:center!important;
+}
