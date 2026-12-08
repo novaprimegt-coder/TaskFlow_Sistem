@@ -704,3 +704,24 @@ html body.tf37-home.tf38-layout .dashboard.v48-discipline-center .v79-recovery-p
 html body.tf37-home.tf38-layout .dashboard.v48-discipline-center .v79-recovery-protocol > div:nth-of-type(2) b {color:#c6a5ff !important;background:#43356b !important}
 html body.tf37-home.tf38-layout .dashboard.v48-discipline-center .v79-recovery-protocol > div:nth-of-type(3) b {color:#ffd17c !important;background:#59412f !important}
 html body.tf37-home.tf38-layout .dashboard.v48-discipline-center .v79-recovery-protocol > div:nth-of-type(4) b {color:#72f4af !important;background:#235146 !important}
+
+/* V209: centrar exclusivamente los tres iconos de los indicadores de disciplina. */
+html body.tf37-home.tf38-layout .dashboard.v48-discipline-center .v48-analysis-grid article > .v48-analysis-icon {
+  display:grid!important;
+  place-items:center!important;
+  align-self:center!important;
+  justify-self:center!important;
+  padding:0!important;
+  margin:0!important;
+  box-sizing:border-box!important;
+}
+html body.tf37-home.tf38-layout .dashboard.v48-discipline-center .v48-analysis-grid article > .v48-analysis-icon > :is(svg,.tf-ui-icon,.tf158-system-glyph,.tf158-native-icon) {
+  display:block!important;
+  position:static!important;
+  align-self:center!important;
+  justify-self:center!important;
+  margin:0!important;
+  padding:0!important;
+  transform:none!important;
+  translate:none!important;
+}
