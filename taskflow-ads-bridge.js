@@ -11,7 +11,8 @@ const REST_BASE='https://firestore.googleapis.com/v1/projects/'+encodeURICompone
 const bannerSlots = () => window.TaskFlowAdsV50?.slots || [];
 const VERTICAL_PLACEMENTS = ['entry', 'interaction'];
 const paidNoAds = () => Boolean(window.TaskFlowNoAds?.isActive?.());
-const adsPermitted = () => config.enabled && (window.TaskFlowNoAds?.canShowAds?.() ?? !paidNoAds());
+const ageAllowsAds = () => !window.TaskFlowFirebase?.getUser?.()?.uid || window.TaskFlowAgeV172?.canUseAds?.() === true;
+const adsPermitted = () => config.enabled && ageAllowsAds() && (window.TaskFlowNoAds?.canShowAds?.() ?? !paidNoAds());
 // V177: la actividad y las rutinas NO son señales de intereses publicitarios.
 const sectionTopic = () => '';
 const signedInAccount = () => String(window.TaskFlowFirebase?.getUser?.()?.uid || '');
@@ -334,7 +335,7 @@ async function confirmAdEvent(payload,isClick=false){
  }
 }
 function recordAdEvent(type,ad,slot){
- if(!ad||!['impression','click'].includes(type)||!catalog.some(x=>x.id===ad.id&&x.campaignId===ad.campaignId&&x.src===ad.src))return;
+ if(!adsPermitted()||!ad||!['impression','click'].includes(type)||!catalog.some(x=>x.id===ad.id&&x.campaignId===ad.campaignId&&x.src===ad.src))return;
  const sessionId=analyticsSessionId();if(!sessionId)return;
  const selectionToken=ad.selectionToken||(bannerStatus.get(slot)?.selectionToken||'');
  if(!/^[a-f0-9-]{36}$/i.test(selectionToken))return;
@@ -929,6 +930,10 @@ document.addEventListener('taskflow:firebase-auth-changed', () => {
  ownerRecoveryAt = 0;
  updateAudience();
  void recoverOwnedAds();
+});
+document.addEventListener('taskflow:age-updated',()=>{
+ if(!adsPermitted()){stopLiveCatalog();clearSelections();applyWhenReady();return}
+ updateAudience();void connectLiveCatalog();void refresh();
 });
 document.addEventListener('taskflow:permissions-ready', applyWhenReady);
 document.addEventListener('taskflow:ads-geo-preference-changed',()=>{
