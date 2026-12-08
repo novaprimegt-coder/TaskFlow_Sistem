@@ -8,6 +8,38 @@ if(window.__tfAgeV172)return;
 window.__tfAgeV172=true;
 const API='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-delivery/profile/';
 const PREFIX='taskflow_verified_age_v172_';
+const PENDING_PREFIX='taskflow_pending_age_v198_';
+const pendingMemory=new Map();
+let remoteConfirmedUid='',fallbackUid='';
+function readPending(uid){
+ if(!uid)return null;
+ if(pendingMemory.has(uid))return pendingMemory.get(uid);
+ try{const x=JSON.parse(localStorage.getItem(PENDING_PREFIX+uid)||'null');return x&&validAge(x.age)!==null?x:null}catch(_){return null}
+}
+function ageState(uid,age,pending){
+ try{document.dispatchEvent(new CustomEvent('taskflow:age-updated',{detail:{uid,age,pending}}))}catch(_){}
+}
+function canUseAds(){
+ const uid=getUser()?.uid;
+ return !uid||(remoteConfirmedUid===uid&&!readPending(uid));
+}
+function pendingEligible(error){
+ return error?.name==='AbortError'||error?.name==='TypeError'||error?.message==='INVALID_RESPONSE'||[408,425,429,500,502,503,504].includes(error?.status);
+}
+async function saveProvisional(uid,age){
+ currentAccount(uid);
+ if(validAge(age)===null)throw accountError('INVALID_AGE');
+ const api=window.TaskFlowFirebase;
+ if(!api?.getIdToken||!await boundedToken(api,false))throw accountError('AUTH_REQUIRED');
+ currentAccount(uid);
+ const item={age,createdAt:Date.now()};
+ // No marcar la edad como confirmada si solo existe en el dispositivo.
+ localStorage.setItem(PENDING_PREFIX+uid,JSON.stringify(item));
+ if(validAge(JSON.parse(localStorage.getItem(PENDING_PREFIX+uid)||'null')?.age)!==age)throw accountError('LOCAL_STORAGE_UNAVAILABLE');
+ pendingMemory.set(uid,item);remoteConfirmedUid='';fallbackUid=uid;
+ ageState(uid,age,true);setProfileAge(age,true);hide();
+ return true;
+}
 const $=id=>document.getElementById(id);
 const SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4M17 3v4M3 10h18M8 15h2m4 0h2"/></svg>';
 let mode='',resolvePicker=null,selectedAge=null,activeUid='',checkingUid='',checkSeq=0,working=false,previousFocus=null,overflowBefore='';
@@ -18,7 +50,14 @@ function validAge(value){
 }
 function getUser(){try{return window.TaskFlowFirebase?.getUser?.()||null}catch(_){return null}}
 function readLocal(uid){try{const x=JSON.parse(localStorage.getItem(PREFIX+uid)||'null');return x&&validAge(x.age)?x:null}catch(_){return null}}
-function cacheAge(uid,age){try{localStorage.setItem(PREFIX+uid,JSON.stringify({age,checkedAt:Date.now()}))}catch(_){}}
+function cacheAge(uid,age){
+ currentAccount(uid);
+ const changed=remoteConfirmedUid!==uid||!!readPending(uid)||readLocal(uid)?.age!==age;
+ pendingMemory.delete(uid);
+ try{localStorage.setItem(PREFIX+uid,JSON.stringify({age,checkedAt:Date.now()}));localStorage.removeItem(PENDING_PREFIX+uid)}catch(_){}
+ remoteConfirmedUid=uid;fallbackUid='';
+ if(changed)ageState(uid,age,false);
+}
 function accountError(code,status=0){return Object.assign(new Error(code),{status})}
 function currentAccount(uid){if(!uid||getUser()?.uid!==uid)throw accountError('ACCOUNT_CHANGED')}
 async function boundedToken(api,refresh){
@@ -101,11 +140,11 @@ function hide(){
  previousFocus=null;
 }
 function stopRegistration(){const fn=resolvePicker;resolvePicker=null;hide();if(fn)fn(null)}
-async function saveRemote(uid,age){
+async function saveRemote(uid,age,profileHint=null,preserveConsent=true){
  if(!uid||getUser()?.uid!==uid)throw new Error('ACCOUNT_CHANGED');
  // La elección publicitaria existente se conserva y no se activa por defecto.
- const profile=await cloudRequest(uid,'get');
- const consent=age>=18&&profile?.consentSaved===true;
+ const profile=profileHint||await cloudRequest(uid,'get');
+ const consent=preserveConsent&&age>=18&&profile?.consentSaved===true;
  const saved=await cloudRequest(uid,'set',{age,personalizationConsent:consent});
  if(saved?.ok!==true||validAge(saved.age)!==age)throw new Error('AGE_NOT_CONFIRMED');
  // Confirmar la lectura desde el servidor antes de permitir cerrar el registro.
@@ -113,33 +152,46 @@ async function saveRemote(uid,age){
  if(validAge(confirmed?.age)!==age)throw new Error('AGE_NOT_PERSISTED');
  currentAccount(uid);
  cacheAge(uid,age);
- try{document.dispatchEvent(new CustomEvent('taskflow:age-updated',{detail:{uid,age}}))}catch(_){}
  return true;
 }
 
-function setProfileAge(age){const field=$('tfProfileAgeValue');if(field)field.textContent=age==null?'Seleccionar edad':age+(age===1?' año':' años')}
+function setProfileAge(age,pending=false){const field=$('tfProfileAgeValue');if(field)field.textContent=age==null?'Seleccionar edad':age+(age===1?' año':' años')+(pending?' · pendiente de sincronización':'')}
 async function checkAccount(uid,force=false){
  if(!uid||getUser()?.uid!==uid||mode==='register')return;
  if(working&&!force)return;
  if(checkingUid===uid)return;
  const epoch=++checkSeq;
  checkingUid=uid;
+ const pending=readPending(uid);
+ if(pending){setProfileAge(pending.age,true);if(mode==='required'||mode==='offline')hide()}
  try{
   const saved=await cloudRequest(uid,'get');
   if(epoch!==checkSeq||getUser()?.uid!==uid)return;
   const age=validAge(saved?.age);
-  if(age!==null){const previous=readLocal(uid)?.age;cacheAge(uid,age);setProfileAge(age);if(mode==='required'||mode==='offline')hide();if(previous!==age)try{document.dispatchEvent(new CustomEvent('taskflow:age-updated',{detail:{uid,age}}))}catch(_){}return}
+  const queued=readPending(uid);
+  if(queued){
+   // Si cambia la edad declarada, no heredar un consentimiento anterior.
+   if(age!==queued.age)await saveRemote(uid,queued.age,saved,false);
+   else cacheAge(uid,age);
+   currentAccount(uid);setProfileAge(queued.age);if(mode==='required'||mode==='offline')hide();return;
+  }
+  if(age!==null){cacheAge(uid,age);setProfileAge(age);if(mode==='required'||mode==='offline')hide();return}
+  remoteConfirmedUid='';fallbackUid='';ageState(uid,null,true);
   setProfileAge(null);
   if(typeof window.TaskFlowFirebase?.closeProfile==='function')window.TaskFlowFirebase.closeProfile();
   show('required');
  }catch(e){
   if(epoch!==checkSeq||getUser()?.uid!==uid)return;
-  // La copia local solo se permite si antes se confirmó una escritura cloud.
+  // No bloquear el núcleo por una caída del servicio publicitario.
+  const wasConfirmed=remoteConfirmedUid===uid;remoteConfirmedUid='';fallbackUid=pendingEligible(e)?uid:'';
+  const queued=readPending(uid);
+  if(queued){setProfileAge(queued.age,true);if(mode==='required'||mode==='offline')hide();if(wasConfirmed)ageState(uid,queued.age,true);return}
   const cached=readLocal(uid);
-  if(cached){setProfileAge(cached.age);if(mode==='offline')hide();return}
+  if(cached){setProfileAge(cached.age);if(mode==='offline'||mode==='required')hide();if(wasConfirmed)ageState(uid,cached.age,true);return}
   if(typeof window.TaskFlowFirebase?.closeProfile==='function')window.TaskFlowFirebase.closeProfile();
   show('offline');
   setError(failureMessage(e));
+  if(fallbackUid===uid)setError('El servicio de verificación no está disponible. Indica tu edad para continuar; se guardará en este dispositivo hasta que el servicio vuelva. La publicidad queda desactivada.');
   updateConfirm();
   console.warn('TaskFlow V172: edad de la cuenta sin verificar',String(e?.message||e));
  }finally{if(checkingUid===uid)checkingUid='';}
@@ -149,6 +201,12 @@ async function confirm(){
  if(mode==='offline'){
   const u=getUser(),candidate=validAge($('tfAgeValue')?.value);
   if(!u?.uid)return;
+  if(candidate!==null&&fallbackUid===u.uid){
+   setBusy(true);
+   try{await saveProvisional(u.uid,candidate)}catch(e){if(getUser()?.uid===u.uid)setError(failureMessage(e,true))}
+   finally{if(getUser()?.uid===u.uid)setBusy(false)}
+   return;
+  }
   setBusy(true);setError('Verificando tu cuenta...');
   try{await checkAccount(u.uid,true)}finally{if(getUser()?.uid===u.uid)setBusy(false)}
   // No sustituir una edad existente; guardar solo cuando el servidor confirma que falta.
@@ -169,7 +227,12 @@ async function confirm(){
   await saveRemote(uid,age);
   if(getUser()?.uid!==uid)return;
   setProfileAge(age);hide();
- }catch(e){if(getUser()?.uid===uid)setError(failureMessage(e,true));console.warn('TaskFlow V197: save age failed',String(e?.message||e))}
+ }catch(e){
+  if(getUser()?.uid===uid&&mode==='required'&&pendingEligible(e)){
+   try{await saveProvisional(uid,age)}catch(err){if(getUser()?.uid===uid)setError(failureMessage(err,true))}
+  }else if(getUser()?.uid===uid)setError(failureMessage(e,true));
+  console.warn('TaskFlow V198: save age pending',String(e?.message||e));
+ }
  finally{if(getUser()?.uid===uid)setBusy(false)}
 }
 function signout(){
@@ -183,7 +246,7 @@ function signout(){
 function buildUI(){
  if(!$('tfAgeOverlay')){
  const wrap=document.createElement('div');wrap.id='tfAgeOverlay';wrap.className='tf-age-overlay';wrap.hidden=true;
- wrap.innerHTML='<section class="tf-age-dialog" role="dialog" aria-modal="true" aria-labelledby="tfAgeTitle" aria-describedby="tfAgeDescription"><div class="tf-age-icon">'+SVG+'</div><p class="tf-age-kicker">CUENTA TASKFLOW · VERIFICACIÓN</p><h2 id="tfAgeTitle">¿Cuántos años tienes?</h2><p id="tfAgeDescription" class="tf-age-copy">Indica tu edad para continuar.</p><div class="tf-age-control"><label for="tfAgeValue">TU EDAD</label><div class="tf-age-stepper"><button type="button" id="tfAgeMinus" aria-label="Disminuir edad">−</button><input id="tfAgeValue" type="number" min="13" max="120" step="1" placeholder="Edad" inputmode="numeric" autocomplete="off" aria-required="true"><button type="button" id="tfAgePlus" aria-label="Aumentar edad">+</button></div><strong id="tfAgePreview">Selecciona tu edad</strong></div><p class="tf-age-privacy">Tu edad se guarda en tu cuenta. Los anuncios personalizados requieren tu autorización independiente.</p><p class="tf-age-error" id="tfAgeError" role="status" aria-live="polite"></p><button id="tfAgeConfirm" class="tf-age-primary" type="button">Guardar y continuar</button><button id="tfAgeAlternate" class="tf-age-secondary" type="button">Volver</button></section>';
+ wrap.innerHTML='<section class="tf-age-dialog" role="dialog" aria-modal="true" aria-labelledby="tfAgeTitle" aria-describedby="tfAgeDescription"><div class="tf-age-icon">'+SVG+'</div><p class="tf-age-kicker">CUENTA TASKFLOW · VERIFICACIÓN</p><h2 id="tfAgeTitle">¿Cuántos años tienes?</h2><p id="tfAgeDescription" class="tf-age-copy">Indica tu edad para continuar.</p><div class="tf-age-control"><label for="tfAgeValue">TU EDAD</label><div class="tf-age-stepper"><button type="button" id="tfAgeMinus" aria-label="Disminuir edad">−</button><input id="tfAgeValue" type="number" min="13" max="120" step="1" placeholder="Edad" inputmode="numeric" autocomplete="off" aria-required="true"><button type="button" id="tfAgePlus" aria-label="Aumentar edad">+</button></div><strong id="tfAgePreview">Selecciona tu edad</strong></div><p class="tf-age-privacy">Tu edad se guarda en tu cuenta; si el servidor no está disponible, queda pendiente en este dispositivo. Los anuncios personalizados requieren tu autorización independiente.</p><p class="tf-age-error" id="tfAgeError" role="status" aria-live="polite"></p><button id="tfAgeConfirm" class="tf-age-primary" type="button">Guardar y continuar</button><button id="tfAgeAlternate" class="tf-age-secondary" type="button">Volver</button></section>';
  document.body.appendChild(wrap);
  $('tfAgeValue').addEventListener('input',()=>{const val=$('tfAgeValue').value;const n=validAge(val);$('tfAgePreview').textContent=n==null?'Selecciona tu edad':n+(n===1?' año':' años');updateConfirm();setError('')});
  $('tfAgeValue').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void confirm()}});
@@ -196,10 +259,13 @@ function buildUI(){
  }
 
 }
-function getVerifiedAge(){const uid=getUser()?.uid;return uid?readLocal(uid)?.age??null:null}
+function getVerifiedAge(){const uid=getUser()?.uid;return uid&&!readPending(uid)?readLocal(uid)?.age??null:null}
+function getDeclaredAge(){const uid=getUser()?.uid;return uid?readPending(uid)?.age??getVerifiedAge():null}
+function isAgePending(){return !!readPending(getUser()?.uid)}
 function editAge(){
  const uid=getUser()?.uid;
- if(!uid||working||mode==='required'||mode==='offline'||mode==='register')return false;
+ if(!uid||working||checkingUid===uid||mode==='required'||mode==='offline'||mode==='register')return false;
+ if(isAgePending()){show('offline');fallbackUid=uid;updateValue(getDeclaredAge());setError('La edad está pendiente de sincronización. Puedes corregirla antes de que se confirme.');return true}
  buildUI();show('edit');return true;
 }
 function requireAge(openAlways=false){
@@ -211,14 +277,18 @@ async function saveNewAge(age){
  const uid=getUser()?.uid,chosen=validAge(age);
  if(!uid||chosen===null){setError('No se identificó la cuenta para guardar la edad.');return false}
  try{await saveRemote(uid,chosen);currentAccount(uid);setProfileAge(chosen);hide();return true}
- catch(e){if(getUser()?.uid===uid){show('required');updateValue(chosen);setError('Tu cuenta se creó, pero la edad todavía no se ha guardado. Confírmala para continuar.')}console.warn('TaskFlow V172: new account age pending',String(e?.message||e));return false}
+ catch(e){if(getUser()?.uid===uid){
+  if(pendingEligible(e)){try{await saveProvisional(uid,chosen);return true}catch(_){} }
+  show('required');updateValue(chosen);setError('Tu cuenta se creó, pero la edad todavía no se ha guardado. Confírmala para continuar.');
+ }console.warn('TaskFlow V198: new account age pending',String(e?.message||e));return false}
 }
 function scan(){
  const uid=getUser()?.uid||'';
  if(uid===activeUid)return;
- activeUid=uid;checkingUid='';checkSeq++;
+ activeUid=uid;checkingUid='';checkSeq++;remoteConfirmedUid='';fallbackUid='';
  if(mode==='required'||mode==='offline'||mode==='edit')hide();
  if(!uid)return;
+ const pending=readPending(uid);if(pending)setProfileAge(pending.age,true);
  setTimeout(()=>{if(activeUid===uid)void checkAccount(uid)},120);
 }
 function start(){
@@ -227,7 +297,8 @@ function start(){
  window.addEventListener('focus',()=>{if(activeUid&&!document.hidden&&Date.now()-lastCheck>30000){lastCheck=Date.now();void checkAccount(activeUid)}});
  window.addEventListener('online',()=>{if(activeUid&&!working)void checkAccount(activeUid,true)});
  setInterval(scan,4000);
+ setInterval(()=>{if(activeUid&&!working&&!document.hidden&&navigator.onLine!==false&&!canUseAds())void checkAccount(activeUid)},90000);
 }
-window.TaskFlowAgeV172={requireAge,saveNewAge,getSelectedAge:()=>selectedAge,checkAccount,validAge,editAge,getVerifiedAge};
+window.TaskFlowAgeV172={requireAge,saveNewAge,getSelectedAge:()=>selectedAge,checkAccount,validAge,editAge,getVerifiedAge,getDeclaredAge,isAgePending,canUseAds};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
