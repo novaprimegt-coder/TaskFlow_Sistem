@@ -1,12 +1,12 @@
 /* TaskFlow: disponibilidad sin conexión. Solo se guardan archivos públicos,
    nunca respuestas privadas de Firebase, contraseñas ni datos de usuarios. */
 'use strict';
-const SHELL_CACHE='taskflow-offline-shell-t156-iconos-v195';
+const SHELL_CACHE='taskflow-offline-shell-t157-estabilidad-v196';
 const RUNTIME_CACHE='taskflow-offline-runtime-t131-iconos-v195';
 const MEDIA_CACHE='taskflow-offline-media-v130104';
 const SDK_CACHE='taskflow-offline-sdk-firebase-12.18.0';
 const PREFIX='taskflow-offline-';
-const APP_FILES=["./","index.html","taskflow-loading-fhd-1080x1920.webp","taskflow-splash-particles-v156.js","taskflow-microslats.js","taskflow-mentalist-juridico-t86.js","taskflow-hub-cards-v71.css","taskflow-hub-cards-v72.css","assets/taskflow-hub-rewards-v71.svg","assets/taskflow-hub-shop-v71.svg","assets/taskflow-hub-budget-v71.svg","assets/taskflow-hub-mentalist-v71.svg","novavision-watermark.svg","taskflow-503020-inputformat.js","taskflow-503020.css","taskflow-503020.js","taskflow-firebase-v108.js","taskflow-age-v172.js","taskflow-age-v172.css","taskflow-profile-editor-v173.js","taskflow-profile-editor-v173.css","taskflow-routine-choices-v131.js","taskflow-firestore-sync-v110.js","taskflow-loader-v102.html","taskflow-profile-v108.css","taskflow-profile-v110.js","taskflow-profile-v1101.js","taskflow-profile-v111.js","taskflow-touch-v105.js","taskflow-v113.js","taskflow-v114.js","taskflow-v115.js","taskflow-v116.js","taskflow-v117.js","taskflow-v118.js","taskflow-v119.js","taskflow-v1193-spacing.js","taskflow-v120.js","taskflow-v121-resetfix.js","taskflow-v122-habit-visual.js","taskflow-v125-routine-layout.js","taskflow-v126-routine-tight.js","taskflow-v127-ui-fixes.js","taskflow-v1281-requested-layout.js","taskflow-v129-rank-visual-system.js","taskflow-v130-unified-layout.js","taskflow-v1301-bottom-gap-fix.js","taskflow-v130103-color-filters.css","taskflow-v130108-reference-ui.css","taskflow-v130110-header-mobile.css","taskflow-v130111-policy-reference.css","taskflow-v130112-policy-compact.css","taskflow-v130114-profile-reference.css","taskflow-v130120-settings-rewards.css","taskflow-visual-v158.css","taskflow-icons-v193.css","taskflow-responsive-pc-v176.css","taskflow-icons-v158.js","taskflow-selects-v159.js","taskflow-ads-runtime-v157.js","taskflow-policies-v161.js","taskflow-onboarding-v161.css","taskflow-ads-bridge.js","taskflow-ads-geo-consent.js","taskflow-v58-stability.js","taskflow-protocol-layout-v131.js","taskflow-mentalist-sung-structure-v133.css","taskflow-mentalist-sung-structure-v133.js","payments/paypal/client.js","taskflow-v1302-routine-spacing.js","taskflow-v1303-routine-guard-restore.js","taskflow-v1303-routine-guard.js","taskflow-v1303-routine-stability.js","taskflow-v1304-sound.js","taskflow-v1305-search-results.js","taskflow-v13051-profile-compact.css","taskflow-v13051-profile-compact.js","taskflow-v13051-search-modal.js","taskflow-v13052-search-fix.js","taskflow-v13053-search-stability.js","taskflow-v13053-visual-polish.js","taskflow-v13054-search-complete.js","taskflow-v13058-audio-boost.js","taskflow-v13062-mentalista-search-guard.js","taskflow-v13065-ui-stability.js","taskflow-v13066-mentalist-stability.js","taskflow-v13067-mind-legal-style.js","taskflow-v13068-mind-legal-style-fix.js","taskflow-v13068-mind-legal-style.js","taskflow-v13068-sung-exact-style.js","taskflow-v13069-mission-sound.js","taskflow-v13070-mission-sound.js","taskflow-v13070-reset-progress.js","taskflow-v13073-mission-sound.js","taskflow-v13074-mind-controls-icons.js","taskflow-v13076-all-routines-reference-style.js","taskflow-v13078-mind-unified-style.js","taskflow-v99-deploy/p0.txt","taskflow-v99-deploy/p1.txt","taskflow-v99-deploy/p2.txt","taskflow-v99-deploy/q0.txt","taskflow-v99-deploy/q1.txt","taskflow-v99-deploy/q10.txt","taskflow-v99-deploy/q11.txt","taskflow-v99-deploy/q12.txt","taskflow-v99-deploy/q13.txt","taskflow-v99-deploy/q2.txt","taskflow-v99-deploy/q3.txt","taskflow-v99-deploy/q4.txt","taskflow-v99-deploy/q5.txt","taskflow-v99-deploy/q6.txt","taskflow-v99-deploy/q7.txt","taskflow-v99-deploy/q8.txt","taskflow-v99-deploy/q9.txt"];
+const APP_FILES=["./","index.html","taskflow-loading-fhd-1080x1920.webp","taskflow-splash-particles-v156.js","taskflow-microslats.js","taskflow-mentalist-juridico-t86.js","taskflow-hub-cards-v71.css","taskflow-hub-cards-v72.css","assets/taskflow-hub-rewards-v71.svg","assets/taskflow-hub-shop-v71.svg","assets/taskflow-hub-budget-v71.svg","assets/taskflow-hub-mentalist-v71.svg","novavision-watermark.svg","taskflow-503020-inputformat.js","taskflow-503020.css","taskflow-503020.js","taskflow-firebase-v108.js","taskflow-age-v172.js","taskflow-age-v172.css","taskflow-profile-editor-v173.js","taskflow-profile-editor-v173.css","taskflow-routine-choices-v131.js","taskflow-firestore-sync-v110.js","taskflow-loader-v102.html","taskflow-profile-v108.css","taskflow-profile-v110.js","taskflow-profile-v1101.js","taskflow-profile-v111.js","taskflow-touch-v105.js","taskflow-v113.js","taskflow-v114.js","taskflow-v115.js","taskflow-v116.js","taskflow-v117.js","taskflow-v118.js","taskflow-v119.js","taskflow-v1193-spacing.js","taskflow-v120.js","taskflow-v121-resetfix.js","taskflow-v122-habit-visual.js","taskflow-v125-routine-layout.js","taskflow-v126-routine-tight.js","taskflow-v127-ui-fixes.js","taskflow-v1281-requested-layout.js","taskflow-v129-rank-visual-system.js","taskflow-v130-unified-layout.js","taskflow-v1301-bottom-gap-fix.js","taskflow-v130103-color-filters.css","taskflow-v130108-reference-ui.css","taskflow-v130110-header-mobile.css","taskflow-v130111-policy-reference.css","taskflow-v130112-policy-compact.css","taskflow-v130114-profile-reference.css","taskflow-v130120-settings-rewards.css","taskflow-visual-v158.css","taskflow-icons-v193.css","taskflow-responsive-pc-v176.css","taskflow-icons-v158.js","taskflow-selects-v159.js","taskflow-ads-runtime-v157.js","taskflow-policies-v161.js","taskflow-onboarding-v161.css","taskflow-ads-bridge.js","taskflow-ads-geo-consent.js","taskflow-ads-audience-v178.js","taskflow-ads-audience-v178.css","taskflow-v58-stability.js","taskflow-protocol-layout-v131.js","taskflow-mentalist-sung-structure-v133.css","taskflow-mentalist-sung-structure-v133.js","payments/paypal/client.js","taskflow-v1302-routine-spacing.js","taskflow-v1303-routine-guard-restore.js","taskflow-v1303-routine-guard.js","taskflow-v1303-routine-stability.js","taskflow-v1304-sound.js","taskflow-v1305-search-results.js","taskflow-v13051-profile-compact.css","taskflow-v13051-profile-compact.js","taskflow-v13051-search-modal.js","taskflow-v13052-search-fix.js","taskflow-v13053-search-stability.js","taskflow-v13053-visual-polish.js","taskflow-v13054-search-complete.js","taskflow-v13058-audio-boost.js","taskflow-v13062-mentalista-search-guard.js","taskflow-v13065-ui-stability.js","taskflow-v13066-mentalist-stability.js","taskflow-v13067-mind-legal-style.js","taskflow-v13068-mind-legal-style-fix.js","taskflow-v13068-mind-legal-style.js","taskflow-v13068-sung-exact-style.js","taskflow-v13069-mission-sound.js","taskflow-v13070-mission-sound.js","taskflow-v13070-reset-progress.js","taskflow-v13073-mission-sound.js","taskflow-v13074-mind-controls-icons.js","taskflow-v13076-all-routines-reference-style.js","taskflow-v13078-mind-unified-style.js","taskflow-v99-deploy/p0.txt","taskflow-v99-deploy/p1.txt","taskflow-v99-deploy/p2.txt","taskflow-v99-deploy/q0.txt","taskflow-v99-deploy/q1.txt","taskflow-v99-deploy/q10.txt","taskflow-v99-deploy/q11.txt","taskflow-v99-deploy/q12.txt","taskflow-v99-deploy/q13.txt","taskflow-v99-deploy/q2.txt","taskflow-v99-deploy/q3.txt","taskflow-v99-deploy/q4.txt","taskflow-v99-deploy/q5.txt","taskflow-v99-deploy/q6.txt","taskflow-v99-deploy/q7.txt","taskflow-v99-deploy/q8.txt","taskflow-v99-deploy/q9.txt"];
 const MEDIA_FILES=["audio/Vídeo corto de TaskFlow con ♬ sonido original(MP3).mp3","audio/notificaciones/SONIDO DE NOTIFICACIONES.mp3"];
 const SDK_FILES=[
  'https://www.gstatic.com/firebasejs/12.18.0/firebase-app-compat.js',
@@ -18,6 +18,7 @@ const keyFor=path=>new URL(path,base).href;
 const staticKeys=new Set(APP_FILES.map(path=>new URL(path,base).pathname));
 const mediaKeys=new Set(MEDIA_FILES.map(path=>new URL(path,base).pathname));
 const sdkKeys=new Set(SDK_FILES);
+const mainNavigationPaths=new Set([new URL('./',base).pathname,new URL('index.html',base).pathname]);
 const runtimePattern=/\/t57\/runtime-(?:0\d|1\d|2[0-4])\.txt$/;
 async function store(cache,path){
  const url=keyFor(path);
@@ -90,6 +91,8 @@ async function navigation(request){
  try{
    const response=await fetch(request,{cache:'no-store',signal:controller.signal});
    if(response&&response.ok){
+     // Nunca reemplazar el arranque con páginas auxiliares o una redirección.
+     if(response.redirected||!mainNavigationPaths.has(new URL(response.url||request.url).pathname)||new URL(response.url||request.url).origin!==self.location.origin)return response;
      const copy=response.clone();
      try{await cache.put(keyFor('index.html'),copy)}catch(_){/* priorizar la navegación */}
      return response;
@@ -113,7 +116,7 @@ async function coreLoaderNetworkFirst(request,url){
    }
  }catch(_){}
  finally{clearTimeout(timer)}
- return await cache.match(key,{ignoreSearch:true})||await fetch(request);
+ return await cache.match(key,{ignoreSearch:true})||Response.error();
 }
 /* El módulo publicitario se actualiza en línea; la copia local solo se usa sin conexión. */
 async function adsBridgeNetworkFirst(request,url){
@@ -155,6 +158,7 @@ async function cachedResource(request,cacheName,url){
      const m=/^bytes=(\d*)-(\d*)$/i.exec(range);
      if(m){
        const blob=await saved.blob(),total=blob.size;
+       if((!m[1]&&!m[2])||(!m[1]&&Number(m[2])===0))return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+total}});
        const suffix=!m[1],n=Number(m[1]||0);
        const start=suffix?Math.max(0,total-n):n;
        const end=m[2]?Math.min(total-1,Number(m[2])):total-1;
@@ -171,7 +175,8 @@ async function cachedResource(request,cacheName,url){
    return saved;
  }
  const response=await fetch(request);
- if(response.ok||response.type==='opaque'){
+ // Un fragmento 206 nunca puede sustituir la copia completa del recurso.
+ if(response.status===200||response.type==='opaque'){
    try{await cache.put(key,response.clone())}catch(_){/* cuota o almacenamiento desactivado */}
  }
  return response;
@@ -221,7 +226,8 @@ self.addEventListener('fetch',event=>{
      event.respondWith(runtimeResource(request,url,event));return;
    }
    if(request.mode==='navigate'){
-     event.respondWith(navigation(request));return;
+     if(mainNavigationPaths.has(url.pathname))event.respondWith(navigation(request));
+     return;
    }
    if(staticKeys.has(url.pathname)){
      if(url.pathname===new URL('taskflow-ads-bridge.js',base).pathname){

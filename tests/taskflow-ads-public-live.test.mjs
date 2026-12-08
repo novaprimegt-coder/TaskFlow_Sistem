@@ -18,15 +18,15 @@ async function read(path){
  throw last;
 }
 
-test("La versión pública de TaskFlow entrega efectivamente V191 y conserva V189",async()=>{
+test("La versión pública de TaskFlow entrega los recursos de iconografía y rutinas vigentes",async()=>{
  const html=await read("index.html");
- assert.match(html,/v=191-ads-audience-reliability/);
- assert.match(html,/v=189-ads-vertical-fallback/);
+ assert.match(html,/v=195-iconos-precision/);
+ assert.match(html,/v=192-rutinas-reloj-cierre/);
 });
 test("La carga real del runtime conserva anuncios y añade consentimiento",async()=>{
  const html=await read("index.html");
- assert.match(html,/v=191-ads-audience-reliability/);
- const txt=await read("t57/runtime-19.txt?v=191-ads-audience-reliability");
+ assert.match(html,/v=195-iconos-precision/);
+ const txt=await read("t57/runtime-19.txt?v=195-iconos-precision");
  assert.ok(txt.includes("taskflow-ads-bridge.js"));
  assert.ok(txt.includes("3.10-vertical-fallback-priority"));
  assert.ok(txt.includes("taskflow-ads-audience-v178.css"));
@@ -39,7 +39,7 @@ test("El JS de analítica está publicado y protege sesión y menores",async()=>
   assert.ok(js.includes(value),"Falta "+value);
  }
  assert.ok(!/SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEYS|TF_ADS_ACTIVITY_HASH_KEY/.test(js),"Nunca enviar secretos al cliente");
- assert.ok(js.includes("function secureSessionId()"),"El cliente V191 no incorpora la corrección de sesiones");
+ assert.ok(js.includes("function secureSessionId()"),"El cliente vigente no incorpora la corrección de sesiones");
  assert.ok(js.includes("getRandomValues(new Uint8Array(16))"),"Falta recuperación criptográfica segura");
  assert.ok(js.includes("result?.recorded===false)void load()"),"Falta reválida de permisos tras latido rechazado");
 });
