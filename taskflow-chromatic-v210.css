@@ -184,3 +184,28 @@ html body #tfDeleteModalV120 .tf120-field-shell input:focus {border-color:#e8a0b
 html body #tfDeleteModalV120 .tf120-field-icon {color:#d3add2!important}
 html body #tfDeleteModalV120 .tf120-delete:not(:disabled) {background:linear-gradient(120deg,#aa2947,#c73955 56%,#ad284a)!important;border-color:#ff9fb2!important;color:#fff!important;box-shadow:0 6px 20px #e34a673b,inset 0 1px #ffd6e34a!important}
 html body #tfDeleteModalV120 .tf120-delete:disabled {background:linear-gradient(120deg,#583345,#472e43)!important;border-color:#8b5a72!important;color:#e4c6d4!important;box-shadow:none!important}
+
+/* V211: centrado geométrico de iconos; únicamente estos dos diálogos. */
+html body :is(#tfResetModalV120,#tfDeleteModalV120) :is(.tf120-icon,.tf120-close,.tf120-zero-leading,.tf120-cta-icon,.tf120-field-icon,.tf120-field-toggle) {
+ display:grid!important;place-items:center!important;
+ box-sizing:border-box!important;padding:0!important;margin:0!important;
+ line-height:1!important;
+}
+html body :is(#tfResetModalV120,#tfDeleteModalV120) :is(.tf120-icon,.tf120-close,.tf120-zero-leading,.tf120-cta-icon) {
+ align-self:center!important;justify-self:center!important;
+}
+html body :is(#tfResetModalV120,#tfDeleteModalV120) :is(.tf120-icon,.tf120-zero-leading,.tf120-cta-icon,.tf120-field-icon,.tf120-field-toggle) > svg {
+ display:block!important;align-self:center!important;justify-self:center!important;
+ margin:0!important;padding:0!important;position:static!important;transform:none!important;translate:none!important;
+}
+html body #tfResetModalV120 :is(.tf120-box,.tf120-keep > div)::before,
+html body #tfDeleteModalV120 .tf120-warning::before {
+ display:grid!important;place-items:center!important;box-sizing:border-box!important;
+ margin:0!important;padding:0!important;line-height:1!important;top:50%!important;transform:translateY(-50%)!important;
+}
+html body #tfDeleteModalV120 .tf120-delete::after {
+ display:grid!important;place-items:center!important;width:29px!important;height:29px!important;line-height:1!important;
+}
+html body #tfDeleteModalV120 .tf120-delete::before {
+ background-position:center!important;
+}
