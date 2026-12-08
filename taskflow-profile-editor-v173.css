@@ -33,3 +33,15 @@
 #tfProfileOverlay #tf203Fields label.tf203-consent{display:flex!important;gap:9px!important;align-items:flex-start!important;line-height:1.45!important;font:500 12px/1.45 system-ui,sans-serif!important;color:#c4d9ea!important}
 #tf203Locate{flex:0 0 18px!important;width:18px!important;height:18px!important;accent-color:#29dfdf!important}
 #tf203GeoNote{color:#adcbdf!important;font:500 11px/1.5 system-ui,sans-serif!important}
+
+/* V205: selector de género y detección en el formulario de alta. */
+#tfProfileOverlay #tf203Fields .tf205-gender{border:0;padding:0;margin:0;min-width:0}
+#tfProfileOverlay #tf203Fields .tf205-gender legend{padding:0;margin:0 0 8px;font-weight:700;color:#e6f3ff}
+#tfProfileOverlay #tf203Fields .tf205-gender-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#tfProfileOverlay #tf203Fields .tf205-gender-options label{position:relative;display:flex!important;align-items:center;justify-content:center;min-height:48px;box-sizing:border-box;min-width:0;border:1px solid #43678c;border-radius:12px;background:#15264a;color:#e7f4ff;font:700 12px system-ui,sans-serif;cursor:pointer}
+#tfProfileOverlay #tf203Fields .tf205-gender-options input[type=radio]{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;padding:0!important;margin:0!important;min-height:0!important;min-width:0!important}
+#tfProfileOverlay #tf203Fields .tf205-gender-options label:has(input:checked){border-color:#2ee8e5;background:#11576d;color:white;box-shadow:inset 0 0 0 1px #22d9da}
+#tfProfileOverlay #tf203Fields .tf205-gender-options label:has(input:focus-visible){outline:2px solid #a0f5ff;outline-offset:2px}
+#tfProfileOverlay #tf205Detect{min-height:44px;border:1px solid #42b3c7;border-radius:12px;background:#14506a;color:#e7faff;font:700 13px system-ui,sans-serif;cursor:pointer}
+#tfProfileOverlay #tf205Detect:disabled{opacity:.5;cursor:default}
+#tfProfileOverlay #tf203Fields .tf205-location{align-items:center!important}

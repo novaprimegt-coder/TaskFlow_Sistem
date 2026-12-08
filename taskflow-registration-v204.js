@@ -1,4 +1,4 @@
-/* V204: exclusivamente registro de cuenta. La edad continúa usando el módulo existente. */
+/* V206: registro de cuenta, detección al continuar y consulta privada de región autorizada. */
 (function(){
 'use strict';
 if(window.TaskFlowRegistrationV204)return;
@@ -6,59 +6,107 @@ const $=id=>document.getElementById(id),user=()=>window.TaskFlowFirebase?.getUse
 const PREFIX='taskflow_registration_pending_v204_';
 const genders=['female','male','other','undisclosed'];
 const ageValid=n=>Number.isInteger(n)&&n>=13&&n<=120;
-let geoEpoch=0,detected=null,inflight=null;
+let geoEpoch=0,detected=null,inflight=null,detecting=false,adultBefore=false;
+const newGenders=['male','female'];
+let preparing=null;
 function readForm(){
- const age=Number($('tf203Age')?.value),gender=$('tf203Gender')?.value;
+ const age=Number($('tf203Age')?.value),gender=$('tf203Gender')?.querySelector('input:checked')?.value;
  if(!ageValid(age))return {ok:false,message:'Indica una edad entre 13 y 120 años.'};
- if(!genders.includes(gender))return {ok:false,message:'Selecciona tu género o Prefiero no indicarlo.'};
- const locationConsent=age>=18&&$('tf203Locate')?.checked===true;
- return {ok:true,age,gender,locationConsent,country:locationConsent?detected?.country||'':'',region:locationConsent?detected?.region||'':''};
+ if(!newGenders.includes(gender))return {ok:false,message:'Selecciona Masculino o Femenino.'};
+ const locationConsent=age>=18&&$('tf203Locate')?.checked===true&&!!detected?.country&&!!detected?.region;
+ if(age>=18&&!locationConsent)return {ok:false,message:detecting?'Espera a que termine la detección de tu región.':'Activa la detección y confirma tu país y departamento para continuar.'};
+ return {ok:true,age,gender,locationConsent,country:locationConsent?detected.country:'',region:locationConsent?detected.region:''};
+}
+function validRegion(v){
+ const country=String(v?.country_code||v?.country||'').trim().toUpperCase(),region=String(v?.region||'').trim();
+ return /^[A-Z]{2}$/.test(country)&&!['XX','ZZ'].includes(country)&&region.length>0&&region.length<=100&&!/^(unknown|undefined|null|no disponible)$/i.test(region)?{country,region}:null;
 }
 async function detectRegion(){
- const response=await fetch('https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-registration-region',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
+ // First party endpoint; fall back only after the adult explicitly authorizes lookup.
+ try{
+  const response=await fetch('https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-registration-region',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({consent:true}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(5000)});
+  if(response.ok){const area=validRegion(await response.json());if(area)return area}
+ }catch(_){}
+ const response=await fetch('https://get.geojs.io/v1/ip/geo.json',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8000)});
  if(!response.ok)throw Error('REGION_UNAVAILABLE');
- const v=await response.json();if(!v||typeof v!=='object')throw Error('REGION_UNAVAILABLE');return v;
+ const area=validRegion(await response.json());
+ if(!area)throw Error('REGION_UNAVAILABLE');
+ return area;
 }
 function displayCountry(code){
  if(!/^[A-Z]{2}$/.test(code||''))return 'No disponible';
  try{return new Intl.DisplayNames(['es'],{type:'region'}).of(code)||code}catch(_){return code}
 }
 function clearGeo(){
- geoEpoch++;detected=null;
+ geoEpoch++;detected=null;detecting=false;
+ if($('tf205Detect')){$('tf205Detect').disabled=false;$('tf205Detect').textContent='Detectar ubicación'}
  if($('tf203Country'))$('tf203Country').value='No disponible';
  if($('tf203Region'))$('tf203Region').value='No disponible';
 }
 function updateAge(){
- const age=Number($('tf203Age')?.value);
- if(!$('tf203Locate'))return;
- const allowed=ageValid(age)&&age>=18;
- $('tf203Locate').disabled=!allowed;
- if(!allowed){$('tf203Locate').checked=false;clearGeo()}
- $('tf203GeoNote').textContent=allowed?'Se detectan únicamente país y departamento aproximados de tu conexión, si lo autorizas. No se utilizan para publicidad.':'Para menores no se registra la ubicación.';
+ const age=Number($('tf203Age')?.value),allowed=ageValid(age)&&age>=18;
+ const toggle=$('tf203Locate'),btn=$('tf205Detect');if(!toggle||!btn)return;
+ toggle.disabled=!allowed;
+ if(!allowed){toggle.checked=false;clearGeo()}
+ else if(!adultBefore){toggle.checked=true;clearGeo()}
+ adultBefore=allowed;
+ btn.disabled=!allowed||!toggle.checked||detecting;
+ $('tf203GeoNote').textContent=!ageValid(age)?'Indica primero tu edad.':!allowed?'Para menores no se registra ubicación.':detected?'Zona aproximada detectada.':'Al pulsar Crear cuenta o Detectar ubicación autorizas la estimación de país y región de tu conexión (Supabase o GeoJS). Sin GPS ni dirección.';
 }
 async function detect(){
- clearGeo();if(!$('tf203Locate')?.checked||Number($('tf203Age')?.value)<18)return;
- const epoch=geoEpoch;
+ if(detecting||!$('tf203Locate')?.checked||Number($('tf203Age')?.value)<18)return;
+ clearGeo();detecting=true;
+ const epoch=geoEpoch,btn=$('tf205Detect');
+ btn.disabled=true;btn.textContent='Detectando…';
+ $('tf203GeoNote').textContent='Detectando país y departamento de tu conexión…';
  try{
   const v=await detectRegion();
-  if(epoch!==geoEpoch||!$('tf203Locate')?.checked)return;
-  detected={country:typeof v.country==='string'&&/^[A-Z]{2}$/.test(v.country)?v.country:'',region:typeof v.region==='string'&&v.region.length<=100?v.region:''};
-  $('tf203Country').value=displayCountry(detected.country);
-  $('tf203Region').value=typeof v.region==='string'&&v.region?v.region:'No disponible';
- }catch(_){if(epoch===geoEpoch)$('tf203GeoNote').textContent='No se pudo detectar la zona. Puedes crear la cuenta sin ubicación.'}
+  if(epoch!==geoEpoch||!$('tf203Locate')?.checked||Number($('tf203Age')?.value)<18)return;
+  detected=v;
+  $('tf203Country').value=displayCountry(v.country);
+  $('tf203Region').value=v.region;
+  $('tf203GeoNote').textContent='Zona aproximada detectada. TaskFlow no guarda tu IP ni dirección. Puede variar según la red.';
+  btn.textContent='Volver a detectar';
+ }catch(_){if(epoch===geoEpoch){$('tf203GeoNote').textContent='No se pudo detectar tu región. Comprueba tu conexión y vuelve a intentarlo.';btn.textContent='Reintentar detección'}}
+ finally{if(epoch===geoEpoch){detecting=false;btn.disabled=!$('tf203Locate')?.checked}}
+}
+async function prepare(){
+ const initial=readForm();
+ if(initial.ok)return initial;
+ const age=Number($('tf203Age')?.value),gender=$('tf203Gender')?.querySelector('input:checked')?.value;
+ if(!ageValid(age)||!newGenders.includes(gender)||age<18||!$('tf203Locate')?.checked)return initial;
+ if(preparing)return preparing;
+ if(detecting)return initial;
+ preparing=(async()=>{await detect();return readForm()})();
+ try{return await preparing}finally{preparing=null}
+}
+async function getOwnRegion(){
+ const uid=user()?.uid;
+ if(!uid||window.TaskFlowAgeV172?.canUseAds?.()!==true)return null;
+ try{
+  const token=await window.TaskFlowFirebase.getIdToken(false);
+  if(!token||user()?.uid!==uid||window.TaskFlowAgeV172?.canUseAds?.()!==true)return null;
+  const name='projects/taskflow-b0ece/databases/(default)/documents/users/'+encodeURIComponent(uid)+'/profile/registrationV204';
+  const res=await fetch('https://firestore.googleapis.com/v1/'+name,{headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(8000)});
+  if(!res.ok||user()?.uid!==uid||window.TaskFlowAgeV172?.canUseAds?.()!==true)return null;
+  const doc=await res.json();
+  if(user()?.uid!==uid||window.TaskFlowAgeV172?.canUseAds?.()!==true||doc.fields?.locationConsent?.booleanValue!==true)return null;
+  return validRegion({country:doc.fields?.country?.stringValue,region:doc.fields?.region?.stringValue});
+ }catch{return null}
 }
 function mount(pane,actions){
  if(!pane?.isConnected||!actions||actions.parentNode!==pane||$('tf203Fields'))return;
  const label=document.querySelector('label[for="tfProfileName"]');if(label)label.textContent='Nombres';
  const wrap=document.createElement('div');wrap.id='tf203Fields';
  wrap.innerHTML='<div class="tf-profile-field"><label for="tf203Age">Edad</label><input id="tf203Age" type="number" min="13" max="120" step="1" required inputmode="numeric" placeholder="Tu edad"></div>'+
- '<div class="tf-profile-field"><label for="tf203Gender">Género</label><select id="tf203Gender" required><option value="">Seleccionar</option><option value="female">Femenino</option><option value="male">Masculino</option><option value="other">Otro</option><option value="undisclosed">Prefiero no indicarlo</option></select></div>'+
+ '<fieldset id="tf203Gender" class="tf205-gender"><legend>Género</legend><div class="tf205-gender-options"><label><input type="radio" name="tf205Gender" value="male"><span>Masculino</span></label><label><input type="radio" name="tf205Gender" value="female"><span>Femenino</span></label></div></fieldset>'+
  '<div class="tf-profile-field"><label for="tf203Country">País (automático)</label><input id="tf203Country" readonly value="No disponible"></div>'+
  '<div class="tf-profile-field"><label for="tf203Region">Departamento o región (automático)</label><input id="tf203Region" readonly value="No disponible"></div>'+
- '<label class="tf203-consent"><input id="tf203Locate" type="checkbox" disabled> Autorizar detección aproximada de país y departamento para mi cuenta.</label><small id="tf203GeoNote" role="status"></small>';
+ '<label class="tf203-consent tf205-location"><input id="tf203Locate" type="checkbox" disabled> <span>Detección automática de región</span></label><button id="tf205Detect" type="button" disabled>Detectar ubicación</button><small id="tf203GeoNote" role="status"></small>';
  pane.insertBefore(wrap,actions);
  $('tf203Age').addEventListener('input',updateAge);
- $('tf203Locate').addEventListener('change',()=>void detect());
+ $('tf203Locate').addEventListener('change',()=>{if(!$('tf203Locate').checked)clearGeo();updateAge()});
+ $('tf205Detect').addEventListener('click',()=>void detect());
  updateAge();
 }
 
@@ -84,8 +132,9 @@ async function flush(){
  const job={uid,promise:null};job.promise=(async()=>{try{if(await save(uid,data)){if(user()?.uid===uid&&localStorage.getItem(PREFIX+uid)===JSON.stringify(data))localStorage.removeItem(PREFIX+uid);return true}return false}catch(_){return false}finally{if(inflight===job)inflight=null}})();inflight=job;return job.promise;
 }
 async function saveNew(form){
- const uid=user()?.uid;if(!uid||!ageValid(form.age)||!genders.includes(form.gender))return false;
+ const uid=user()?.uid;if(!uid||!ageValid(form.age)||!newGenders.includes(form.gender))return false;
  const allow=form.age>=18&&form.locationConsent===true;
+ if(form.age>=18&&(!allow||!validRegion(form)))return false;
  const data={gender:form.gender,locationConsent:allow,country:allow&&/^[A-Z]{2}$/.test(form.country)?form.country:'',region:allow&&typeof form.region==='string'&&form.region.length<=100?form.region:''};
  try{localStorage.setItem(PREFIX+uid,JSON.stringify(data));return await flush()}catch(_){try{return await save(uid,data)}catch(_){return false}}
 }
@@ -102,6 +151,6 @@ function start(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void flush()});
  void flush();
 }
-window.TaskFlowRegistrationV204=Object.freeze({mount,readForm,saveNew,flush});
+window.TaskFlowRegistrationV204=Object.freeze({mount,readForm,prepare,getOwnRegion,saveNew,flush});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();

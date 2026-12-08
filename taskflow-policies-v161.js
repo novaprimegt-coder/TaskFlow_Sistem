@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 if (window.TaskFlowPoliciesV161) return;
-const VERSION = '2026-12-08.v204';
+const VERSION = '2026-12-08.v206';
 const STORAGE_KEY = 'taskflow_policy_acceptance';
 const policyMarkup = `<section class="policy-page" id="policyPage" aria-hidden="true" aria-label="Políticas de TaskFlow">
         <header class="policy-page-bar">
@@ -84,7 +84,7 @@ const policyMarkup = `<section class="policy-page" id="policyPage" aria-hidden="
                             <li>Puntos, EXP, niveles, rangos, rachas, penalizaciones y recompensas.</li>
                             <li>Estado de la misión económica diaria de Q100 y progreso del ciclo de la tienda.</li>
                             <li>Preferencias y otros datos necesarios para conservar el progreso personal.</li>
-                            <li>Si creas una cuenta: nombres, correo y edad declarada. Puedes indicar tu género o elegir no indicarlo y autorizar la detección aproximada de país y región. Género y región del registro no se utilizan para publicidad; la autorización publicitaria es independiente. La edad no se verifica mediante documentos. No se detecta la ubicación de registro de menores.</li>
+                            <li>Si creas una cuenta: nombres, correo y edad declarada. El formulario solicita género y, para adultos, país y región aproximados de la conexión. La detección requiere una acción expresa del usuario y puede utilizar Supabase o GeoJS (https://www.geojs.io/privacy/), que recibe la IP de la conexión para estimar la zona. TaskFlow conserva solo país y región, no la IP ni coordenadas; los menores quedan exentos de esta detección. Género y región del registro no se utilizan para publicidad; la autorización publicitaria es independiente. La edad no se verifica mediante documentos. No se detecta la ubicación de registro de menores.</li>
                         </ul>
                         <p>No deben registrarse contraseñas bancarias, números completos de tarjeta, claves privadas, PIN, credenciales financieras ni documentos de identidad en campos de notas o textos personales.</p>
                     </section>

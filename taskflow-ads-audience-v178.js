@@ -75,7 +75,7 @@ function build(){
  wrap.innerHTML='<div class="tf-aud-heading"><h3 id="tfPrivacyTitleV202">Privacidad publicitaria</h3><button id="tfPrivacyCloseV202" type="button" aria-label="Cerrar privacidad">×</button></div>' +
  '<p>Disponible únicamente para adultos. Estos permisos son independientes de la personalización de anuncios.</p>'+
  '<label><input type="checkbox" id="tfAudActive"> Permito medir minutos activos y sesiones aproximadas mientras uso TaskFlow.</label>'+
- '<label><input type="checkbox" id="tfAudArea"> Permito guardar voluntariamente el país y departamento o región donde vivo, sin GPS ni dirección.</label>'+
+ '<label><input type="checkbox" id="tfAudArea"> Permito guardar voluntariamente mi país y departamento o región general, sin GPS ni dirección. Puedo confirmar o corregir la zona del registro.</label>'+
  '<div id="tfAudFields" class="tf-aud-fields" hidden><label for="tfAudCountry">País (2 letras)</label>'+
  '<input id="tfAudCountry" maxlength="2" placeholder="GT" autocomplete="off">'+
  '<label for="tfAudRegion">Departamento o región general</label>'+
@@ -86,7 +86,16 @@ function build(){
  '<small id="tfAudMsg" role="status" aria-live="polite">Sin autorización no se registran minutos de actividad.</small>';
  dialog.appendChild(wrap);document.body.appendChild(dialog);
  $('tfPrivacyCloseV202').addEventListener('click',closePrivacy);
- $('tfAudArea').addEventListener('change',e=>{$('tfAudFields').hidden=!e.target.checked});
+ $('tfAudArea').addEventListener('change',async e=>{
+  const checked=e.target.checked,actor=user()?.uid;
+  $('tfAudFields').hidden=!checked;
+  if(!checked||!actor||!eligible||!ageAllowsAds()||$('tfAudCountry').value||$('tfAudRegion').value)return;
+  const area=await window.TaskFlowRegistrationV204?.getOwnRegion?.();
+  if(!area||user()?.uid!==actor||!eligible||!ageAllowsAds()||!$('tfAudArea').checked||$('tfAudCountry').value||$('tfAudRegion').value)return;
+  if(!/^[A-Z]{2}$/.test(area.country)||!REGION.test(area.region))return;
+  $('tfAudCountry').value=area.country;$('tfAudRegion').value=area.region;
+  notice('Zona aproximada del registro. Confírmala o corrígela y guarda tus autorizaciones.');
+ });
  $('tfAudCountry').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z]/g,'').slice(0,2)});
  $('tfAudSave').addEventListener('click',()=>void save());
  $('tfAudForget').addEventListener('click',()=>void forget());
