@@ -140,8 +140,22 @@ function guard(event){
  const control=inRoutine&&t.closest('button,[role="button"],input[type="checkbox"]')&&!t.closest('.window-close,[data-close],[aria-label*="Cerrar"],[aria-label*="cerrar"]');
  if(launch||control){event.preventDefault();event.stopImmediatePropagation();explainLock()}
 }
+function mountRegistration(){
+ const pane=$('tf130119CreatePanel');
+ if(pane)mount(pane,pane.querySelector('.tf-profile-actions'));
+}
 function start(){
- const pane=$('tf130119CreatePanel');if(pane)mount(pane,pane.querySelector('.tf-profile-actions'));
+ mountRegistration();
+ const observer=new MutationObserver(records=>{
+  if($('tf203Fields'))return;
+  for(const record of records){
+   for(const node of record.addedNodes){
+    if(node.nodeType!==1)continue;
+    if(node.id==='tf130119CreatePanel'||node.querySelector?.('#tf130119CreatePanel')||node.closest?.('#tf130119CreatePanel')){mountRegistration();return}
+   }
+  }
+ });
+ observer.observe(document.body,{childList:true,subtree:true});
  document.addEventListener('taskflow:firebase-auth-changed',accountChanged);
  document.addEventListener('taskflow:age-updated',()=>{snapshot=null;document.dispatchEvent(new Event('taskflow:safety-updated'));void refresh()});
  window.addEventListener('click',guard,true);
