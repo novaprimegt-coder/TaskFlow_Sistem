@@ -187,3 +187,6 @@ jobs:
 
       - name: Verificar cinco rutinas, cronómetros y cierre seguro
         run: node tests/taskflow-protocols-v192.test.mjs
+
+      - name: Verificar recuperación de edad y aislamiento de cuenta
+        run: node --test tests/taskflow-age-v197.test.mjs

@@ -19,38 +19,66 @@ function validAge(value){
 function getUser(){try{return window.TaskFlowFirebase?.getUser?.()||null}catch(_){return null}}
 function readLocal(uid){try{const x=JSON.parse(localStorage.getItem(PREFIX+uid)||'null');return x&&validAge(x.age)?x:null}catch(_){return null}}
 function cacheAge(uid,age){try{localStorage.setItem(PREFIX+uid,JSON.stringify({age,checkedAt:Date.now()}))}catch(_){}}
+function accountError(code,status=0){return Object.assign(new Error(code),{status})}
+function currentAccount(uid){if(!uid||getUser()?.uid!==uid)throw accountError('ACCOUNT_CHANGED')}
+async function boundedToken(api,refresh){
+ let timer;
+ try{return await Promise.race([api.getIdToken(refresh),new Promise((_,reject)=>{timer=setTimeout(()=>reject(accountError('AUTH_TIMEOUT')),10000)})])}
+ finally{clearTimeout(timer)}
+}
+function transient(error){return error?.name==='AbortError'||error?.name==='TypeError'||error?.message==='AUTH_TIMEOUT'||error?.message==='INVALID_RESPONSE'||[408,425,429,500,502,503,504].includes(error?.status)}
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function cloudRequest(uid,action,data={}){
- if(!uid||getUser()?.uid!==uid)throw new Error('ACCOUNT_CHANGED');
+ currentAccount(uid);
  const api=window.TaskFlowFirebase;
- if(!api||typeof api.getIdToken!=='function')throw new Error('AUTH_NOT_READY');
- const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);
- try{
-  const opts={method:'POST',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:ctl.signal,
-   headers:{'Content-Type':'application/json'},body:JSON.stringify(data)};
-  for(let attempt=0;attempt<2;attempt++){
-   const token=await api.getIdToken(attempt===1);
-   if(!token||getUser()?.uid!==uid)throw new Error('AUTH_REQUIRED');
-   opts.headers.Authorization='Bearer '+token;
-   const response=await fetch(API+action,opts);
-   if(response.status===401&&attempt===0)continue;
-   const result=await response.json().catch(()=>({}));
-   if(!response.ok)throw Object.assign(new Error(result?.error||'HTTP '+response.status),{status:response.status});
-   return result;
+ if(!api||typeof api.getIdToken!=='function')throw accountError('AUTH_NOT_READY');
+ let refresh=false;
+ for(let attempt=0;attempt<3;attempt++){
+  currentAccount(uid);
+  try{
+   const token=await boundedToken(api,refresh);currentAccount(uid);
+   if(!token)throw accountError('AUTH_REQUIRED');
+   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),12000);
+   try{
+    const response=await fetch(API+action,{method:'POST',mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:ctl.signal,
+     headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(data)});
+    currentAccount(uid);
+    const result=await response.json().catch(()=>null);
+    currentAccount(uid);
+    if(!response.ok)throw accountError('HTTP_'+response.status,response.status);
+    if(!result||typeof result!=='object'||Array.isArray(result)||(action==='get'&&(!Object.prototype.hasOwnProperty.call(result,'age')||(result.age!==null&&validAge(result.age)===null))))throw accountError('INVALID_RESPONSE');
+    return result;
+   }finally{clearTimeout(timer)}
+  }catch(error){
+   currentAccount(uid);
+   if(attempt===2||(!transient(error)&&error?.status!==401&&error?.message!=='AUTH_REQUIRED'))throw error;
+   // Un token vencido puede llegar como 503 desde la función de perfil.
+   if(error?.status===401||error?.status===503||error?.message==='AUTH_REQUIRED')refresh=true;
+   await pause(400*(attempt+1));
   }
-  throw new Error('AUTH_REQUIRED');
- }finally{clearTimeout(timer)}
+ }
+ throw accountError('SERVICE_UNAVAILABLE');
+}
+function failureMessage(error,saving=false){
+ if(typeof navigator!=='undefined'&&navigator.onLine===false)return 'Tu dispositivo está sin Internet. Conservaremos la edad que indiques mientras esta pantalla siga abierta.';
+ if(error?.status===401||error?.message==='AUTH_REQUIRED'||error?.message==='AUTH_TIMEOUT')return 'No se pudo confirmar tu sesión. Reintenta la verificación.';
+ if(error?.status===403)return 'El servicio no autorizó la verificación de esta cuenta. Reintenta o vuelve a iniciar sesión.';
+ if(error?.status===429)return 'El servicio está ocupado. Reintenta en unos segundos.';
+ return saving?'El servicio no confirmó el guardado de tu edad. Tu edad sigue seleccionada; vuelve a intentarlo.':'El servicio de verificación no respondió. Puedes indicar tu edad y reintentar sin perderla.';
 }
 
 function setError(message){const el=$('tfAgeError');if(el)el.textContent=message||''}
-function setBusy(yes){working=!!yes;for(const id of ['tfAgeMinus','tfAgePlus','tfAgeValue','tfAgeAlternate'])if($(id))$(id).disabled=working;if($('tfAgeConfirm'))$('tfAgeConfirm').disabled=working||(mode!=='offline'&&validAge($('tfAgeValue')?.value)===null)}
+function setBusy(yes){working=!!yes;for(const id of ['tfAgeMinus','tfAgePlus','tfAgeValue','tfAgeAlternate'])if($(id))$(id).disabled=working;updateConfirm()}
+function updateConfirm(){const btn=$('tfAgeConfirm');if(!btn)return;const hasAge=validAge($('tfAgeValue')?.value)!==null;if(mode==='offline')btn.textContent=hasAge?'Guardar y continuar':'Reintentar verificación';btn.disabled=working||(mode!=='offline'&&!hasAge)}
 function updateValue(value){
  const n=validAge(value),input=$('tfAgeValue');
  if(input)input.value=n===null?'':String(n);
  const preview=$('tfAgePreview');if(preview)preview.textContent=n===null?'Selecciona tu edad':n+' '+(n===1?'año':'años');
- if($('tfAgeConfirm'))$('tfAgeConfirm').disabled=working||n===null;
+ updateConfirm();
 }
 function focusAge(){setTimeout(()=>{if($('tfAgeValue')&&!working)$('tfAgeValue').focus({preventScroll:true})},80)}
 function show(modeNext){
+ const priorMode=mode,priorAge=validAge($('tfAgeValue')?.value);
  mode=modeNext;
  const el=$('tfAgeOverlay');if(!el)return;
  previousFocus=document.activeElement;
@@ -62,7 +90,7 @@ function show(modeNext){
  $('tfAgeConfirm').textContent=editing?'Guardar nueva edad':isRequired?'Guardar y continuar':'Usar esta edad';
  $('tfAgeAlternate').textContent=editing?'Cancelar':isRequired?'Cerrar sesión':'Volver al registro';
  $('tfAgeAlternate').hidden=false;
- updateValue(mode==='edit'?getVerifiedAge():mode==='register'?selectedAge:null);
+ updateValue(mode==='edit'?getVerifiedAge():mode==='register'?selectedAge:((priorMode==='required'||priorMode==='offline')?priorAge:null));
  setError('');setBusy(false);focusAge();
 }
 function hide(){
@@ -83,6 +111,7 @@ async function saveRemote(uid,age){
  // Confirmar la lectura desde el servidor antes de permitir cerrar el registro.
  const confirmed=await cloudRequest(uid,'get');
  if(validAge(confirmed?.age)!==age)throw new Error('AGE_NOT_PERSISTED');
+ currentAccount(uid);
  cacheAge(uid,age);
  try{document.dispatchEvent(new CustomEvent('taskflow:age-updated',{detail:{uid,age}}))}catch(_){}
  return true;
@@ -91,8 +120,8 @@ async function saveRemote(uid,age){
 function setProfileAge(age){const field=$('tfProfileAgeValue');if(field)field.textContent=age==null?'Seleccionar edad':age+(age===1?' año':' años')}
 async function checkAccount(uid,force=false){
  if(!uid||getUser()?.uid!==uid||mode==='register')return;
- if(working&&mode==='required')return;
- if(!force&&checkingUid===uid)return;
+ if(working&&!force)return;
+ if(checkingUid===uid)return;
  const epoch=++checkSeq;
  checkingUid=uid;
  try{
@@ -110,15 +139,22 @@ async function checkAccount(uid,force=false){
   if(cached){setProfileAge(cached.age);if(mode==='offline')hide();return}
   if(typeof window.TaskFlowFirebase?.closeProfile==='function')window.TaskFlowFirebase.closeProfile();
   show('offline');
-  setError('No se pudo verificar la edad de tu cuenta. Conéctate a Internet y vuelve a intentarlo.');
-  $('tfAgeConfirm').textContent='Reintentar verificación';
-  $('tfAgeConfirm').disabled=false;
+  setError(failureMessage(e));
+  updateConfirm();
   console.warn('TaskFlow V172: edad de la cuenta sin verificar',String(e?.message||e));
  }finally{if(checkingUid===uid)checkingUid='';}
 }
 async function confirm(){
  if(working)return;
- if(mode==='offline'){const u=getUser();if(u?.uid){setBusy(true);try{await checkAccount(u.uid,true)}finally{setBusy(false)}}return}
+ if(mode==='offline'){
+  const u=getUser(),candidate=validAge($('tfAgeValue')?.value);
+  if(!u?.uid)return;
+  setBusy(true);setError('Verificando tu cuenta...');
+  try{await checkAccount(u.uid,true)}finally{if(getUser()?.uid===u.uid)setBusy(false)}
+  // No sustituir una edad existente; guardar solo cuando el servidor confirma que falta.
+  if(getUser()?.uid!==u.uid||mode!=='required'||candidate===null)return;
+  updateValue(candidate);
+ }
  const age=validAge($('tfAgeValue')?.value);
  if(age===null){setError('Indica una edad válida de 13 a 120 años.');return}
  if(mode==='register'){
@@ -133,8 +169,8 @@ async function confirm(){
   await saveRemote(uid,age);
   if(getUser()?.uid!==uid)return;
   setProfileAge(age);hide();
- }catch(e){setError('No se pudo guardar la edad en tu cuenta. Comprueba la conexión y vuelve a intentarlo.');console.warn('TaskFlow V172: save age failed',String(e?.message||e))}
- finally{setBusy(false)}
+ }catch(e){if(getUser()?.uid===uid)setError(failureMessage(e,true));console.warn('TaskFlow V197: save age failed',String(e?.message||e))}
+ finally{if(getUser()?.uid===uid)setBusy(false)}
 }
 function signout(){
  if(mode==='register'){stopRegistration();return}
@@ -149,7 +185,7 @@ function buildUI(){
  const wrap=document.createElement('div');wrap.id='tfAgeOverlay';wrap.className='tf-age-overlay';wrap.hidden=true;
  wrap.innerHTML='<section class="tf-age-dialog" role="dialog" aria-modal="true" aria-labelledby="tfAgeTitle" aria-describedby="tfAgeDescription"><div class="tf-age-icon">'+SVG+'</div><p class="tf-age-kicker">CUENTA TASKFLOW · VERIFICACIÓN</p><h2 id="tfAgeTitle">¿Cuántos años tienes?</h2><p id="tfAgeDescription" class="tf-age-copy">Indica tu edad para continuar.</p><div class="tf-age-control"><label for="tfAgeValue">TU EDAD</label><div class="tf-age-stepper"><button type="button" id="tfAgeMinus" aria-label="Disminuir edad">−</button><input id="tfAgeValue" type="number" min="13" max="120" step="1" placeholder="Edad" inputmode="numeric" autocomplete="off" aria-required="true"><button type="button" id="tfAgePlus" aria-label="Aumentar edad">+</button></div><strong id="tfAgePreview">Selecciona tu edad</strong></div><p class="tf-age-privacy">Tu edad se guarda en tu cuenta. Los anuncios personalizados requieren tu autorización independiente.</p><p class="tf-age-error" id="tfAgeError" role="status" aria-live="polite"></p><button id="tfAgeConfirm" class="tf-age-primary" type="button">Guardar y continuar</button><button id="tfAgeAlternate" class="tf-age-secondary" type="button">Volver</button></section>';
  document.body.appendChild(wrap);
- $('tfAgeValue').addEventListener('input',()=>{const val=$('tfAgeValue').value;const n=validAge(val);$('tfAgePreview').textContent=n==null?'Selecciona tu edad':n+(n===1?' año':' años');$('tfAgeConfirm').disabled=working||n===null;setError('')});
+ $('tfAgeValue').addEventListener('input',()=>{const val=$('tfAgeValue').value;const n=validAge(val);$('tfAgePreview').textContent=n==null?'Selecciona tu edad':n+(n===1?' año':' años');updateConfirm();setError('')});
  $('tfAgeValue').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void confirm()}});
  for(const [id,delta] of [['tfAgeMinus',-1],['tfAgePlus',1]])$(id).addEventListener('click',()=>{
   const current=validAge($('tfAgeValue').value);updateValue(Math.min(120,Math.max(13,(current??(delta>0?12:121))+delta)));setError('')
@@ -174,21 +210,22 @@ function requireAge(openAlways=false){
 async function saveNewAge(age){
  const uid=getUser()?.uid,chosen=validAge(age);
  if(!uid||chosen===null){setError('No se identificó la cuenta para guardar la edad.');return false}
- try{await saveRemote(uid,chosen);setProfileAge(chosen);hide();return true}
+ try{await saveRemote(uid,chosen);currentAccount(uid);setProfileAge(chosen);hide();return true}
  catch(e){if(getUser()?.uid===uid){show('required');updateValue(chosen);setError('Tu cuenta se creó, pero la edad todavía no se ha guardado. Confírmala para continuar.')}console.warn('TaskFlow V172: new account age pending',String(e?.message||e));return false}
 }
 function scan(){
  const uid=getUser()?.uid||'';
  if(uid===activeUid)return;
  activeUid=uid;checkingUid='';checkSeq++;
- if(!uid){if(mode==='required'||mode==='offline')hide();return}
+ if(mode==='required'||mode==='offline'||mode==='edit')hide();
+ if(!uid)return;
  setTimeout(()=>{if(activeUid===uid)void checkAccount(uid)},120);
 }
 function start(){
  buildUI();scan();
  document.addEventListener('taskflow:firebase-auth-changed',scan);
  window.addEventListener('focus',()=>{if(activeUid&&!document.hidden&&Date.now()-lastCheck>30000){lastCheck=Date.now();void checkAccount(activeUid)}});
- window.addEventListener('online',()=>{if(activeUid)void checkAccount(activeUid,true)});
+ window.addEventListener('online',()=>{if(activeUid&&!working)void checkAccount(activeUid,true)});
  setInterval(scan,4000);
 }
 window.TaskFlowAgeV172={requireAge,saveNewAge,getSelectedAge:()=>selectedAge,checkAccount,validAge,editAge,getVerifiedAge};
