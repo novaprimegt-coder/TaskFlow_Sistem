@@ -53,7 +53,7 @@ function closePrivacy(){
  else dialog.removeAttribute('open');
 }
 function openPrivacy(){
- if(!user()?.uid)return;
+ if(!user()?.uid){window.TaskFlowFirebase?.openProfile?.();return}
  build();const dialog=$('tfPrivacyDialogV202');if(!dialog||dialog.open)return;
  if(typeof dialog.showModal==='function')dialog.showModal();
  else dialog.setAttribute('open','');
@@ -62,17 +62,11 @@ function openPrivacy(){
 function build(){
  const box=$('tfProfileUserBox'),out=$('tfProfileSignOut');
  if(!box||!out)return;
- if(!$('tfPrivacyOpenV202')){
-  const trigger=document.createElement('button');trigger.id='tfPrivacyOpenV202';trigger.type='button';
-  trigger.textContent='Privacidad publicitaria';trigger.setAttribute('aria-haspopup','dialog');
-  if(!insertBeforeProfileAction(box,out,trigger))return;
-  trigger.addEventListener('click',openPrivacy);
- }
  if($('tfAudienceV178'))return;
  const dialog=document.createElement('dialog');dialog.id='tfPrivacyDialogV202';
  dialog.setAttribute('aria-labelledby','tfPrivacyTitleV202');
  const wrap=document.createElement('section');wrap.id='tfAudienceV178';wrap.className='tf-aud-panel';
- wrap.innerHTML='<div class="tf-aud-heading"><h3 id="tfPrivacyTitleV202">Privacidad publicitaria</h3><button id="tfPrivacyCloseV202" type="button" aria-label="Cerrar privacidad">×</button></div>' +
+ wrap.innerHTML='<div class="tf-aud-heading"><h3 id="tfPrivacyTitleV202">Preferencias de datos</h3><button id="tfPrivacyCloseV202" type="button" aria-label="Cerrar privacidad">×</button></div>' +
  '<p>Disponible únicamente para adultos. Estos permisos son independientes de la personalización de anuncios.</p>'+
  '<label><input type="checkbox" id="tfAudActive"> Permito medir minutos activos y sesiones aproximadas mientras uso TaskFlow.</label>'+
  '<label><input type="checkbox" id="tfAudArea"> Permito guardar voluntariamente mi país y departamento o región general, sin GPS ni dirección. Puedo confirmar o corregir la zona del registro.</label>'+
@@ -197,6 +191,7 @@ function start(){
  document.addEventListener('taskflow:age-updated',()=>{if(!ageAllowsAds()){enabled=false;eligible=false;loaded=false;session='';lastSent=0;if($('tfAudActive'))paint({adultEligible:false,activityConsent:false,areaConsent:false});notice('Analítica en pausa hasta confirmar la edad de la cuenta.',true)}else if(user())void load()});
  document.addEventListener('taskflow:ads-profile-updated',()=>{if(user())void load()});
  document.addEventListener('click',e=>{
+  if(e.target?.closest?.('[data-tf207-privacy]')){e.preventDefault();void openPrivacy();return}
   if(e.target?.closest?.('#tfProfileButton'))setTimeout(()=>{build();void load()},70)
  },true);
  setInterval(()=>{if(user()&&!loaded&&!pending)void load();void beat()},60000);

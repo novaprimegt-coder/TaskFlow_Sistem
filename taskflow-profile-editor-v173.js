@@ -38,17 +38,19 @@ function ensure(){
  ageRow.append(ageLabel,value,ageButton);
  const photo=box.querySelector('.tf-profile-photo-tools');
  if(photo)photo.before(ageRow);else emailRow.after(ageRow);
- const panel=document.createElement('section');panel.id='tfpePanel';panel.className='tfpe-panel';panel.hidden=true;
- panel.setAttribute('aria-label','Editar datos de mi cuenta');
- panel.innerHTML='<div class="tfpe-panel-heading"><strong id="tfpeHeading">Editar perfil</strong><button id="tfpeCancel" type="button" aria-label="Cerrar edición">×</button></div>'+
-  '<div id="tfpeNameForm" class="tfpe-form" hidden><label for="tfpeName">Nombre visible</label><input id="tfpeName" autocomplete="name" type="text" minlength="2" maxlength="80" placeholder="Tu nombre"/><button id="tfpeSaveName" type="button" class="tfpe-save">Guardar nombre</button></div>'+
-  '<div id="tfpeEmailForm" class="tfpe-form" hidden><label for="tfpeEmail">Nuevo correo electrónico</label><input id="tfpeEmail" autocomplete="email" type="email" maxlength="180" placeholder="nuevo@correo.com"/><label for="tfpePassword">Contraseña actual (confirmación de seguridad)</label><input id="tfpePassword" autocomplete="current-password" type="password" maxlength="128" placeholder="Tu contraseña actual"/><p class="tfpe-note">Te enviaremos un enlace de verificación al correo nuevo. El correo actual seguirá funcionando hasta que completes la verificación.</p><button id="tfpeSaveEmail" type="button" class="tfpe-save">Enviar verificación</button></div>'+
-  '<p id="tfpeMessage" class="tfpe-message" role="status" aria-live="polite"></p>';
- if(photo)photo.before(panel);else ageRow.after(panel);
+ const panel=document.createElement('dialog');panel.id='tfpePanel';panel.className='tf-age-overlay tfpe-modal';panel.hidden=true;
+ panel.setAttribute('aria-labelledby','tfpeHeading');panel.setAttribute('aria-describedby','tfpeDescription');
+ panel.innerHTML='<section class="tf-age-dialog"><div class="tf-age-icon">'+icon('edit')+'</div><p class="tf-age-kicker">CUENTA TASKFLOW · VERIFICACIÓN</p><h2 id="tfpeHeading">Editar perfil</h2><p id="tfpeDescription" class="tf-age-copy"></p>'+
+  '<div id="tfpeNameForm" class="tfpe-form tf-age-control" hidden><label for="tfpeName">Nombre visible</label><input id="tfpeName" autocomplete="name" type="text" minlength="2" maxlength="80" placeholder="Tu nombre"/><button id="tfpeSaveName" type="button" class="tf-age-primary tfpe-save">Guardar nombre</button></div>'+
+  '<div id="tfpeEmailForm" class="tfpe-form tf-age-control" hidden><label for="tfpeEmail">Nuevo correo electrónico</label><input id="tfpeEmail" autocomplete="email" type="email" maxlength="180" placeholder="nuevo@correo.com"/><label for="tfpePassword">Contraseña actual (confirmación de seguridad)</label><input id="tfpePassword" autocomplete="current-password" type="password" maxlength="128" placeholder="Tu contraseña actual"/><p class="tfpe-note">Te enviaremos un enlace de verificación al correo nuevo. El correo actual seguirá funcionando hasta que completes la verificación.</p><button id="tfpeSaveEmail" type="button" class="tf-age-primary tfpe-save">Enviar verificación</button></div>'+
+  '<p id="tfpeMessage" class="tfpe-message" role="status" aria-live="polite"></p><button id="tfpeCancel" type="button" class="tf-age-secondary">Cancelar</button></section>';
+ document.body.appendChild(panel);
+ panel.addEventListener('cancel',e=>{e.preventDefault();close()});
+ panel.addEventListener('close',()=>{if(!panel.open&&!panel.hidden)close(true)});
  nameButton.addEventListener('click',()=>open('name'));
  emailButton.addEventListener('click',()=>open('email'));
  ageButton.addEventListener('click',()=>{close();const ok=window.TaskFlowAgeV172?.editAge?.();const status=$('tfProfileMessage');if(!ok&&status)status.textContent='No se pudo abrir el selector. Comprueba que tu sesión esté activa e inténtalo de nuevo.'});
- $('tfpeCancel').addEventListener('click',close);
+ $('tfpeCancel').addEventListener('click',()=>close());
  $('tfpeSaveName').addEventListener('click',()=>{void saveName()});
  $('tfpeSaveEmail').addEventListener('click',()=>{void sendEmailChange()});
  for(const [id,call] of [['tfpeName',saveName],['tfpeEmail',sendEmailChange],['tfpePassword',sendEmailChange]]){
@@ -58,7 +60,7 @@ function ensure(){
 }
 function close(force=false){
  if(busy&&!force)return;
- editing='';const panel=$('tfpePanel');if(panel)panel.hidden=true;
+ editing='';const panel=$('tfpePanel');if(panel){panel.hidden=true;if(panel.open)panel.close()}
  if($('tfpePassword'))$('tfpePassword').value='';
  if($('tfpeEmail'))$('tfpeEmail').value='';
  if($('tfpeName'))$('tfpeName').value='';
@@ -68,15 +70,16 @@ function open(type){
  if(!user()||busy)return;
  ensure();editing=type;
  const panel=$('tfpePanel');if(!panel)return;
- panel.hidden=false;
  $('tfpeNameForm').hidden=type!=='name';
  $('tfpeEmailForm').hidden=type!=='email';
- $('tfpeHeading').textContent=type==='name'?'Editar nombre de perfil':'Cambiar correo electrónico';
+ $('tfpeHeading').textContent=type==='name'?'Editar nombre':'Editar correo';
+ $('tfpeDescription').textContent=type==='name'?'Actualiza tu nombre. El cambio se guardará en la misma cuenta.':'Actualiza el correo de tu cuenta. Confirma tu identidad para continuar.';
  $('tfpeName').value=type==='name'?String(user()?.displayName||''):'';
  $('tfpeEmail').value='';$('tfpePassword').value='';message('');
+ panel.hidden=false;
+ if(!panel.open){try{panel.showModal()}catch(_){panel.hidden=true;editing='';return}}
  const input=type==='name'?$('tfpeName'):$('tfpeEmail');
  if(input)input.focus({preventScroll:true});
- panel.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 function setBusy(flag){
  busy=!!flag;
@@ -91,8 +94,7 @@ async function saveName(){
  try{
   await auth().updateAccountName(name);
   if(user()?.uid!==uid)return;
-  $('tfpePanel').hidden=true;editing='';
-  message('');
+  close(true);
  }catch(e){message(friendly(e,'name'),'error')}finally{setBusy(false)}
 }
 async function sendEmailChange(){
@@ -140,7 +142,7 @@ function bind(){
  document.addEventListener('taskflow:firebase-auth-changed',update);
  document.addEventListener('taskflow:profile-updated',update);
  document.addEventListener('taskflow:age-updated',update);
- document.addEventListener('click',e=>{if(e.target.closest('#tfProfileButton')){queueMicrotask(()=>{ensure();update();void refresh()})}},true);
+ document.addEventListener('click',e=>{if(e.target.closest('#tfProfileClose'))close();if(e.target.closest('#tfProfileButton')){queueMicrotask(()=>{ensure();update();void refresh()})}},true);
  window.addEventListener('focus',()=>{if($('tfProfileOverlay')?.classList.contains('open'))void refresh()});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('tfProfileOverlay')?.classList.contains('open'))void refresh()});
 }
