@@ -190,3 +190,6 @@ jobs:
 
       - name: Verificar recuperación de edad y aislamiento de cuenta
         run: node --test tests/taskflow-age-v197.test.mjs
+
+      - name: Probar perfil y edición de edad en navegador real
+        run: node tests/taskflow-profile-v199-browser.mjs
