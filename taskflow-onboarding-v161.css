@@ -50,3 +50,10 @@
 #tfPermissionGateT52 .tf161-onboarding-card { width: min(100%,490px); }
 #tfPermissionGateT52 .tf161-location-copy { padding: 10px 15px 15px; overflow: auto; }
 @media(max-width:360px) { .tf161-onboarding-actions button { flex: 1 1 auto; } }
+
+/* V214: aviso del reloj. */
+#tfPermissionGateT52 .tf161-onboarding-card{background:linear-gradient(150deg,#152c44,#131b32);border-color:#6b9eb6;box-shadow:0 18px 54px #0009,0 0 24px #48c9da18}
+#tfPermissionGateT52 .tf161-onboarding-head{background:linear-gradient(120deg,#174657,#222e4d);border-bottom-color:#477f97}
+#tfPermissionGateT52 .tf161-onboarding-symbol{background:#123a4b;color:#9cf5eb;display:grid;place-items:center}
+#tfPermissionGateT52 .tf161-onboarding-actions .tf161-primary{background:linear-gradient(110deg,#9de9e4,#6edbc9);color:#092936}
+#tfPermissionGateT52 .tf161-onboarding-actions p{color:#ffe1a6;line-height:1.5}

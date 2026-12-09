@@ -1,0 +1,43 @@
+/* V214: anime RPG, refinado cromático global. Se preservan estados semánticos V208 y KPI V212. */
+html body.tf37-home.tf38-layout .top-bar{background:linear-gradient(115deg,#102b42,#17233c 65%,#272443)!important;border-bottom-color:#638aa7!important;box-shadow:0 8px 24px #03091677,inset 0 1px #bcecff19!important}
+html body.tf37-home.tf38-layout .search-container{background:linear-gradient(145deg,#132e42,#171f36)!important;border-color:#518aa3!important;box-shadow:inset 0 1px #d2f7ff16!important}
+html body.tf37-home.tf38-layout .reset-countdown-card{border-color:#c4a366!important;box-shadow:inset 0 1px #ffe8b332,0 8px 24px #040b1a80,0 0 16px #e0b76c12!important}
+html body.tf37-home.tf38-layout .kpi-grid:is(.v27-habit-kpis,.v27-task-kpis) .kpi-card.kpi-card{box-shadow:inset 0 1px #ffffff23,0 8px 20px #03091675,0 0 14px color-mix(in srgb,var(--tf212-glow) 12%,transparent)!important}
+html body.tf37-home.tf38-layout .v27-hub-button{box-shadow:inset 0 1px #ffffff30,0 8px 24px #03091680!important}
+html body.tf37-home.tf38-layout .side-menu{background:linear-gradient(155deg,#102638,#121c32 65%,#25213b)!important;border-color:#62849e!important;box-shadow:0 14px 42px #03091690!important}
+html body.tf37-home.tf38-layout .side-menu .quick-action-btn{box-shadow:inset 0 1px #ffffff20,0 4px 12px #03091655!important}
+html body #windowContainer.window-container.open > #windowContent.tf37-reference:is(.tf37-habits-active,.tf37-habits-completed) > .window-header-main{background:linear-gradient(125deg,#1b4944,#172b3b)!important;border-color:#65a99a!important}
+html body #windowContainer.window-container.open > #windowContent.tf37-reference:is(.tf37-tasks-active,.tf37-tasks-completed) > .window-header-main{background:linear-gradient(125deg,#353b63,#202a43)!important;border-color:#9795d0!important}
+html body #windowContainer.window-container.open > #windowContent[data-tf-routine] > .v85-routine-modal-head{box-shadow:inset 0 -1px var(--tf210-routine,#799dc1),0 5px 16px #03091650!important}
+html body #windowContent[data-tf-routine] .tf161-routine-timer{background:linear-gradient(140deg,#20364b,#191f35)!important}
+html body .tf503020-overlay .tf503020-card{background:linear-gradient(145deg,#17413f,#182b3b 62%,#202d43)!important;border-color:#69aaa0!important}
+html body .tf503020-overlay .tf503020-wealth{background:linear-gradient(145deg,#473c31,#242d40)!important;border-color:#b99b65!important}
+html body #windowContainer.store-modal #windowContent .v79-store-card{box-shadow:inset 0 1px #e6d4ff24,0 8px 22px #03091670!important}
+html body #windowContainer.store-modal #windowContent .v79-catalog-head{border-color:#ab92cf!important}
+html body #windowContainer.open.tf171-reward-view > #windowContent:has(> .v30-reward-hero) > .v30-reward-hero{border-color:#dab67b!important;box-shadow:inset 0 1px #fff2ce35,0 8px 24px #03091677!important}
+html body #tfProfileOverlay.tf-profile-overlay.open .tf-profile-card{background:radial-gradient(ellipse at 96% 0%,#4c3a6a55,transparent 45%),linear-gradient(150deg,#15384a,#17253b 60%,#24213b)!important;border-color:#779ab8!important}
+html body #tfProfileOverlay.tf-profile-overlay .tf-profile-userrow > strong{background:linear-gradient(145deg,#1d3a50,#222b43)!important;border-color:#6c8fb0!important}
+html body #tfProfileOverlay.tf-profile-overlay #tf203Fields :is(input:not([type=checkbox]):not([type=radio]),select){background:linear-gradient(145deg,#17344a,#222b44)!important;color:#eaf4ff!important}
+html body #tfpePanel .tf-age-dialog{border-color:#ad98de!important;box-shadow:0 14px 45px #03091680!important}
+html body #tfManagerV117 .tf119-row{background:linear-gradient(145deg,#1c3b44,#202d42)!important;border-color:#659b9f!important}
+html body #tfSoundV1304 .tf1304-row{background:linear-gradient(145deg,#37354e,#202d44)!important;border-color:#9989bf!important}
+html body .policy-page .policy-page-bar{border-color:#7e9ab7!important}
+html body .policy-page .policy-section{border-color:#607b9a!important}
+html body .policy-page .policy-overview-grid article{border-color:#718ba7!important}
+html body :is(#tfResetModalV120,#tfDeleteModalV120) .tf120-card{box-shadow:0 24px 64px #030916a0,inset 0 1px #ffffff25!important}
+html body #tf203GeoNote[data-tf214-state="required"]{color:#ffd28a!important;font-weight:700!important}
+/* Diálogo regional bloqueante para registro adulto, sin acceso a GPS. */
+#tf214RegionGate{box-sizing:border-box;width:min(calc(100% - 28px),440px);max-height:calc(100% - 28px);padding:0;border:1px solid #5795a6;border-radius:22px;background:linear-gradient(155deg,#17394b,#17243b 65%,#24223d);color:#eef5ff;box-shadow:0 22px 70px #000a;font-family:system-ui,sans-serif;overflow:auto}
+#tf214RegionGate::backdrop{background:#050b18d9}
+#tf214RegionGate .tf214-region-card{display:grid;gap:14px;padding:24px;text-align:center}
+#tf214RegionGate .tf214-region-icon{display:grid;place-items:center;justify-self:center;width:66px;height:66px;border-radius:19px;border:1px solid #66c9c1;color:#92f8e6;background:#164950}
+#tf214RegionGate .tf214-region-icon svg{display:block;width:32px;height:32px}
+#tf214RegionGate h2{margin:0;font-size:23px;color:#d8fff5}
+#tf214RegionGate p{margin:0;line-height:1.5;color:#d6e4f1;font-size:14px}
+#tf214RegionGate .tf214-region-warning{border:1px solid #ac8954;border-radius:12px;padding:10px;color:#ffe0a0;background:#463625}
+#tf214RegionGate button{min-height:48px;border-radius:13px;border:1px solid #688ca9;font:700 14px system-ui,sans-serif;cursor:pointer}
+#tf214RegionEnable{background:linear-gradient(120deg,#a2f2e5,#6dd9cb);color:#102b30}
+#tf214RegionCancel{background:#263451;color:#e7efff}
+#tf214RegionGate button:focus-visible{outline:2px solid #b6f9ff;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){#tf214RegionGate[open]{animation:tf214Reveal .22s ease-out} @keyframes tf214Reveal{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}}
+@media(prefers-reduced-motion:reduce){#tf214RegionGate{animation:none!important}}

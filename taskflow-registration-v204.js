@@ -51,7 +51,8 @@ function updateAge(){
  else if(!adultBefore){toggle.checked=true;clearGeo()}
  adultBefore=allowed;
  btn.disabled=!allowed||!toggle.checked||detecting;
- $('tf203GeoNote').textContent=!ageValid(age)?'Indica primero tu edad.':!allowed?'Para menores no se registra ubicación.':detected?'Zona aproximada detectada.':'Al pulsar Crear cuenta o Detectar ubicación autorizas la estimación de país y región de tu conexión (Supabase o GeoJS). Sin GPS ni dirección.';
+ delete $('tf203GeoNote').dataset.tf214State;
+ $('tf203GeoNote').textContent=!ageValid(age)?'Indica primero tu edad.':!allowed?'Para menores no se registra ubicación.':!toggle.checked?'Activa la detección regional para crear tu cuenta.':detected?'Zona aproximada detectada.':'Al pulsar Crear cuenta o Detectar ubicación autorizas la estimación de país y región de tu conexión (Supabase o GeoJS). Sin GPS ni dirección.';
 }
 async function detect(){
  if(detecting||!$('tf203Locate')?.checked||Number($('tf203Age')?.value)<18)return;
@@ -70,11 +71,33 @@ async function detect(){
  }catch(_){if(epoch===geoEpoch){$('tf203GeoNote').textContent='No se pudo detectar tu región. Comprueba tu conexión y vuelve a intentarlo.';btn.textContent='Reintentar detección'}}
  finally{if(epoch===geoEpoch){detecting=false;btn.disabled=!$('tf203Locate')?.checked}}
 }
+function requireRegionNotice(){
+ const toggle=$('tf203Locate'),note=$('tf203GeoNote');
+ if(!toggle||!note)return;
+ note.textContent='La región es obligatoria para crear una cuenta adulta. Activa la detección para continuar.';
+ note.dataset.tf214State='required';
+ let dialog=$('tf214RegionGate');
+ if(!dialog){
+  dialog=document.createElement('dialog');dialog.id='tf214RegionGate';dialog.setAttribute('aria-labelledby','tf214RegionTitle');dialog.setAttribute('aria-describedby','tf214RegionCopy');
+  dialog.innerHTML='<section class="tf214-region-card"><span class="tf214-region-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><h2 id="tf214RegionTitle">Ubicación regional requerida</h2><p id="tf214RegionCopy">Para crear una cuenta adulta necesitamos estimar tu país y departamento mediante tu conexión. No solicitamos GPS, dirección exacta ni autorización publicitaria.</p><p class="tf214-region-warning">Si no autorizas la detección, no se creará la cuenta.</p><button id="tf214RegionEnable" type="button">Activar detección regional</button><button id="tf214RegionCancel" type="button">Volver al registro</button></section>';
+  document.body.appendChild(dialog);
+  $('tf214RegionCancel').addEventListener('click',()=>dialog.close());
+  $('tf214RegionEnable').addEventListener('click',()=>{
+   const pane=$('tf130119CreatePanel'),age=Number($('tf203Age')?.value);
+   dialog.close();
+   if(!pane||pane.hidden||!ageValid(age)||age<18||user()?.uid)return;
+   const current=$('tf203Locate');if(!current||current.disabled)return;
+   current.checked=true;current.dispatchEvent(new Event('change'));void detect();
+  });
+ }
+ if(!dialog.open){try{dialog.showModal()}catch(_){toggle.focus()}}
+}
 async function prepare(){
  const initial=readForm();
  if(initial.ok)return initial;
  const age=Number($('tf203Age')?.value),gender=$('tf203Gender')?.querySelector('input:checked')?.value;
- if(!ageValid(age)||!newGenders.includes(gender)||age<18||!$('tf203Locate')?.checked)return initial;
+ if(!ageValid(age)||!newGenders.includes(gender)||age<18)return initial;
+ if(!$('tf203Locate')?.checked){requireRegionNotice();return initial;}
  if(preparing)return preparing;
  if(detecting)return initial;
  preparing=(async()=>{await detect();return readForm()})();

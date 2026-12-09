@@ -33,7 +33,9 @@ try{
  check(api.readForm().ok&&api.readForm().locationConsent,'Región no confirmada');
  $('tf203Locate').click();check($('tf203Region').value==='No disponible'&&!api.readForm().ok,'Revocación no limpia ubicación o permite registro adulto');
  check(!(await api.prepare()).ok&&calls===2,'Detección desactivada inició peticiones o permitió registro');
- $('tf203Locate').click();networkDown=true;$('tf205Detect').click();await wait(()=>$('tf205Detect').textContent==='Reintentar detección');
+ check($('tf214RegionGate').open,'Falta aviso obligatorio');$('tf214RegionCancel').click();check(!$('tf214RegionGate').open&&!$('tf203Locate').checked,'Cancelar activó ubicación');
+ check(!(await api.prepare()).ok,'Registro no autorizado');$('tf214RegionEnable').click();await wait(()=>$('tf203Region').value==='Huehuetenango');check(api.readForm().ok&&calls===4,'Activación explícita no detecta región');
+ networkDown=true;$('tf205Detect').click();await wait(()=>$('tf205Detect').textContent==='Reintentar detección');
  check(!api.readForm().ok&&$('tf203Region').value==='No disponible','Fallo de red aceptado como región');
  networkDown=false;$('tf205Detect').click();await wait(()=>$('tf203Region').value==='Huehuetenango');
  check(api.readForm().ok,'No recupera la detección');
