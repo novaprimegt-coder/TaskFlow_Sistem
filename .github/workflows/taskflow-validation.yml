@@ -206,6 +206,8 @@ jobs:
         run: node tests/taskflow-policies-v213.test.mjs
       - name: Verificar renovación visual y solicitudes regionales V214
         run: node tests/taskflow-visual-location-v214.test.mjs
+      - name: Verificar monitor activo y diseño de ubicación V215
+        run: node tests/taskflow-location-v215.test.mjs
 
       - name: Verificar formulario nuevo sin cambiar inicio de sesión
         run: node tests/taskflow-registration-v204-browser.mjs

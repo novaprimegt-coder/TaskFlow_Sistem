@@ -57,3 +57,28 @@
 #tfPermissionGateT52 .tf161-onboarding-symbol{background:#123a4b;color:#9cf5eb;display:grid;place-items:center}
 #tfPermissionGateT52 .tf161-onboarding-actions .tf161-primary{background:linear-gradient(110deg,#9de9e4,#6edbc9);color:#092936}
 #tfPermissionGateT52 .tf161-onboarding-actions p{color:#ffe1a6;line-height:1.5}
+
+/* V215: aviso de ubicación premium, sin modificar el ingreso legal. */
+#tfPermissionGateT52:not([hidden]){background:radial-gradient(ellipse at 50% 5%,#203a5eea,transparent 60%),#080e1ae8;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#tfPermissionGateT52 .tf215-location-card{width:min(100%,460px);max-height:100%;grid-template-rows:auto minmax(0,1fr) auto;border:1px solid #6ca7c4;border-radius:24px;background:linear-gradient(150deg,#152f49,#111c32 65%,#1b1e3a);box-shadow:0 24px 80px #000a,inset 0 1px #c5f6ff24,0 0 30px #5be8ed18}
+#tfPermissionGateT52 .tf215-location-head{display:flex;align-items:center;gap:14px;padding:20px 18px;border-bottom:1px solid #426681;background:linear-gradient(115deg,#173f53,#252c4c)}
+#tfPermissionGateT52 .tf215-location-mark{flex:0 0 60px;width:60px;height:60px;display:grid;place-items:center;border-radius:19px;padding:0;background:radial-gradient(circle,#255568,#143146);border:1px solid #6db9c8;box-shadow:inset 0 1px #d7ffff29,0 0 18px #5adbd32a}
+#tfPermissionGateT52 .tf215-location-mark svg{display:block;width:34px;height:34px;margin:0;filter:drop-shadow(0 0 4px #72e5db66)}
+#tfPermissionGateT52 .tf215-location-kicker{display:block;font-size:9px;letter-spacing:.12em;font-weight:800;color:#a9d8eb;margin-bottom:5px}
+#tfPermissionGateT52 .tf215-location-head h2{font-size:clamp(19px,5vw,25px);color:#f2faff;line-height:1.2}
+#tfPermissionGateT52 .tf215-location-body{display:grid;gap:14px;padding:18px;overflow:auto;min-height:0}
+#tfPermissionGateT52 .tf215-location-state{display:flex;align-items:center;gap:9px;border:1px solid #b18b56;border-radius:12px;padding:10px 12px;background:#463523;color:#ffe2a4;font-size:13px;font-weight:700}
+#tfPermissionGateT52 .tf215-location-state span{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#ffcf70;box-shadow:0 0 8px #ffcf7066}
+#tfPermissionGateT52 .tf215-location-body .tf161-location-copy{padding:0;margin:0;color:#dce9f7;font-size:14px;line-height:1.55;overflow:visible}
+#tfPermissionGateT52 .tf215-location-steps{border:1px solid #4d7798;border-radius:14px;padding:12px;background:#12263b}
+#tfPermissionGateT52 .tf215-location-steps strong{font-size:13px;color:#b7e8f4}
+#tfPermissionGateT52 .tf215-location-steps p{margin:5px 0 0;font-size:12px;line-height:1.5;color:#d1dfed}
+#tfPermissionGateT52 .tf215-location-privacy{margin:0;font-size:11px;color:#b0c5de;line-height:1.45}
+#tfPermissionGateT52 .tf215-location-actions{display:grid;gap:10px;padding:14px 18px 18px;background:#12243b;border-top:1px solid #3d627e}
+#tfPermissionGateT52 .tf215-location-actions button{width:100%;min-height:49px;border-radius:13px;font-size:14px}
+#tfPermissionGateT52 .tf215-location-actions .tf161-primary{background:linear-gradient(110deg,#a3f1eb,#74dfcd);color:#092936;box-shadow:0 5px 16px #69d8cb26;border-color:#bbfbef}
+#tfPermissionGateT52 .tf215-location-actions .tf161-secondary{background:#202f49;color:#dae7fa;border-color:#526f93}
+#tfPermissionGateT52 .tf215-location-actions button:disabled{opacity:.65;cursor:wait}
+#tfPermissionGateT52 .tf215-location-actions p:not([hidden]){padding:9px 11px;border:1px solid #a68355;border-radius:10px;background:#3a3025;color:#ffe2a7;line-height:1.45}
+@media(prefers-reduced-motion:no-preference){#tfPermissionGateT52:not([hidden]) .tf215-location-card{animation:tf215LocationIn .22s ease-out}@keyframes tf215LocationIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}
+@media(prefers-reduced-motion:reduce){#tfPermissionGateT52 .tf215-location-card{animation:none!important}}
