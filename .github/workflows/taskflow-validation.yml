@@ -200,6 +200,8 @@ jobs:
         run: node tests/taskflow-discipline-v208-browser.mjs
       - name: Verificar paleta general V210 en navegador real
         run: node tests/taskflow-chromatic-v210-browser.mjs
+      - name: Verificar HUD anime V212 en navegador real
+        run: node tests/taskflow-anime-v212-browser.mjs
 
       - name: Verificar formulario nuevo sin cambiar inicio de sesión
         run: node tests/taskflow-registration-v204-browser.mjs
