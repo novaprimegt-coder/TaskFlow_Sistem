@@ -10,7 +10,7 @@ const code=JSON.parse(runtime.split('\n').find(l=>l.startsWith('const TF_T52_PER
 const css=read('taskflow-onboarding-v161.css');
 assert.ok(read('index.html').includes('location214-monitor215')&&read('index.html').includes('taskflow-onboarding-v161.css?v=215'));
 assert.ok(read('taskflow-offline-sw.js').includes('registro-v216'));
-async function scenario({decision='granted',permissionState='granted',available=true,delay=false,errorCode=1,unsupported=false}={}){
+async function scenario({decision='granted',permissionState='granted',available=true,delay=false,errorCode=1,unsupported=false,noPermissions=false}={}){
  let permission=permissionState,enabled=available,listener,interval,intervalMs,lookups=0,late=null,html='',shows=0,callbacks=[];
  const handlers={},events={},winEvents={},status={hidden:true,textContent:''};
  const button={disabled:false,textContent:'',addEventListener:(k,f)=>handlers.primary=f};
@@ -22,6 +22,7 @@ async function scenario({decision='granted',permissionState='granted',available=
  const window={isSecureContext:true,TaskFlowPoliciesV161:{isAccepted:()=>true},addEventListener:(name,fn)=>winEvents[name]=fn};
  const navigator={permissions:{query:async()=>({get state(){return permission},addEventListener:(k,fn)=>listener=fn})},geolocation:{getCurrentPosition(ok,fail,options){lookups++;assert.equal(options.maximumAge,0);assert.equal(options.enableHighAccuracy,false);const resolve=()=>enabled?ok({coords:{latitude:15,longitude:-91,accuracy:100},timestamp:Date.now()}):fail({code:errorCode});if(delay){late=resolve;callbacks.push(resolve)}else resolve()}}};
  if(unsupported)delete navigator.geolocation;
+ if(noPermissions)delete navigator.permissions;
  vm.runInNewContext(code,{window,document,navigator,localStorage,CustomEvent:class{},setTimeout,clearTimeout,setInterval:(f,ms)=>{interval=f;intervalMs=ms},Date,Promise});
  const settle=()=>new Promise(resolve=>setImmediate(resolve));await settle();
  return {gate,window,document,events,winEvents,handlers,mem,status,settle,button,get lookups(){return lookups},get shows(){return shows},intervalMs,tick:()=>interval(),disable(code=1){enabled=false;errorCode=code},enable(){enabled=true},change(v){permission=v;listener?.()},complete(){late?.()},completeAt(i){callbacks[i]?.()}};
@@ -50,6 +51,7 @@ for(const errorCode of [2,3]){
  signal.tick();await signal.settle();assert.equal(signal.gate.hidden,true);
  signal.enable();signal.tick();await signal.settle();assert.equal(signal.gate.hidden,true);assert.equal(signal.shows,0);
 }
+const webview=await scenario({noPermissions:true});assert.equal(webview.gate.hidden,true);webview.disable();webview.tick();await webview.settle();assert.equal(webview.gate.hidden,false);webview.enable();webview.tick();await webview.settle();assert.equal(webview.gate.hidden,true,'Recuperación en WebView sin Permissions API con autorización previa');
 const unsupported=await scenario({unsupported:true});assert.equal(unsupported.gate.hidden,true);assert.equal(unsupported.shows,0);
 const stale=await scenario({delay:true});assert.equal(stale.gate.hidden,true,'Comprobando no es motivo de aviso');stale.change('denied');stale.complete();await stale.settle();assert.equal(stale.gate.hidden,false);assert.equal(stale.mem.has('taskflow_location_v52'),false);
 stale.change('granted');await stale.settle();stale.complete();await stale.settle();assert.equal(stale.gate.hidden,true);
