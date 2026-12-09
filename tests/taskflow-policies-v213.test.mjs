@@ -1,0 +1,25 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const s=read('taskflow-policies-v161.js'),page=read('politicas.html');
+const mem=new Map([['taskflow_policy_acceptance','2026-12-08.v206']]);
+const localStorage={get length(){return mem.size},key:i=>[...mem.keys()][i],getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,String(v)),removeItem:k=>mem.delete(k)};
+const window={};vm.runInNewContext(s,{window,localStorage});
+assert.equal(window.TaskFlowPoliciesV161.isAccepted(),false,'Debe solicitar nueva aceptación');
+mem.set('taskflow_policy_acceptance','2026-12-08.v213');
+assert.equal(window.TaskFlowPoliciesV161.isAccepted(),true);
+const markup=window.__TF_POLICY_MARKUP;
+const sections=x=>[...x.matchAll(/<section class="policy-section[^"]*" id="([^"]+)"/g)].map(m=>m[1]);
+const ids=sections(markup);
+assert.equal(ids.length,30);assert.equal(new Set(ids).size,30);
+assert.deepEqual(sections(page),ids);
+for(const id of ids){assert.ok(markup.includes('href="#'+id+'"'));assert.ok(page.includes('href="#'+id+'"'));}
+assert.ok(markup.includes('30 secciones'));
+assert.ok(markup.includes('data-tf207-privacy'));
+assert.ok(!page.includes('data-tf207-privacy'));
+assert.ok(!/<script\b/i.test(page));
+assert.ok(markup.includes('permisos opcionales')&&markup.includes('DIACO')&&markup.includes('cinco días hábiles'));
+assert.ok(read('index.html').includes('taskflow-policies-v161.js?v=213'));
+assert.ok(read('taskflow-offline-sw.js').includes('registro-v213'));
+console.log('OK: 30 secciones, navegación, paridad pública, preferencias y nueva versión de aceptación.');
