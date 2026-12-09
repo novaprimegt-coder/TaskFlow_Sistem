@@ -20,7 +20,7 @@ async function scenario(initial='granted', decision='granted'){
  const document={hidden:false,getElementById:()=>gate,dispatchEvent(){},addEventListener:(name,fn)=>events[name]=fn};
  const window={isSecureContext:true,TaskFlowPoliciesV161:{isAccepted:()=>true},addEventListener:(name,fn)=>winEvents[name]=fn};
  const navigator={permissions:{query:async()=>{queries++;return {get state(){return state},addEventListener:(k,fn)=>revoked=fn}}},geolocation:{getCurrentPosition(ok,fail){lookups++;state==='granted'?ok({coords:{latitude:15,longitude:-91,accuracy:100},timestamp:1}):fail({code:1})}}};
- vm.runInNewContext(code,{window,document,navigator,localStorage,CustomEvent:class{},setInterval(){},Date,Promise});
+ vm.runInNewContext(code,{window,document,navigator,localStorage,CustomEvent:class{},setInterval(){},setTimeout,clearTimeout,Date,Promise});
  const settle=()=>new Promise(resolve=>setImmediate(resolve));await settle();
  return {gate,window,document,events,handlers,mem,status,settle,get lookups(){return lookups},change(v){state=v;revoked?.()}};
 }
@@ -30,8 +30,8 @@ denied.handlers.secondary();assert.equal(denied.gate.hidden,true);
 assert.equal(denied.mem.get('taskflow_location_decision_v52'),'device-timezone');
 const granted=await scenario();assert.equal(granted.gate.hidden,true);
 granted.document.hidden=true;granted.change('denied');assert.equal(granted.gate.hidden,true);
-granted.document.hidden=false;granted.events.visibilitychange();assert.equal(granted.gate.hidden,false);
+granted.document.hidden=false;granted.events.visibilitychange();await granted.settle();assert.equal(granted.gate.hidden,false);
 assert.equal(granted.mem.has('taskflow_location_v52'),false);
-granted.change('granted');granted.handlers.primary();await granted.settle();assert.equal(granted.gate.hidden,true);
+granted.change('granted');await granted.settle();assert.equal(granted.gate.hidden,true);
 assert.equal(granted.mem.get('taskflow_location_decision_v52'),'granted');
 console.log('OK: solicitud de ubicación, revocación, reanudación, alternativa local, recursos y límites visuales.');

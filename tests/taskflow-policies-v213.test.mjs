@@ -21,5 +21,5 @@ assert.ok(!page.includes('data-tf207-privacy'));
 assert.ok(!/<script\b/i.test(page));
 assert.ok(markup.includes('permisos opcionales')&&markup.includes('DIACO')&&markup.includes('cinco días hábiles'));
 assert.ok(read('index.html').includes('taskflow-policies-v161.js?v=213'));
-assert.ok(read('taskflow-offline-sw.js').includes('registro-v215'));
+assert.ok(read('taskflow-offline-sw.js').includes('registro-v216'));
 console.log('OK: 30 secciones, navegación, paridad pública, preferencias y nueva versión de aceptación.');
