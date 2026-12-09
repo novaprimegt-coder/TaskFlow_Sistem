@@ -1,0 +1,37 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const css=read('taskflow-visual-v214.css'),runtime=read('t57/runtime-19.txt'),boot=read('t57/runtime-24.txt');
+assert.ok(boot.includes("assetUrl('taskflow-visual-v214.css')+'&release=214'"));
+assert.ok(boot.includes("assetUrl('taskflow-registration-v204.js')+'&release=214-region'"));
+assert.ok(read('taskflow-offline-sw.js').includes('"taskflow-visual-v214.css"'));
+assert.ok(!/v48-day|v79-recovery-state|\.kpi-value\s*\{/.test(css),'No sustituir los estados cromáticos existentes');
+assert.ok(css.includes('prefers-reduced-motion:reduce'));
+const code=JSON.parse(runtime.split('\n').find(l=>l.startsWith('const TF_T52_PERMISSION_JS=')).slice('const TF_T52_PERMISSION_JS='.length,-1));
+async function scenario(initial='granted', decision='granted'){
+ let state=initial,queries=0,revoked=null,lookups=0;
+ const events={},winEvents={},handlers={},status={hidden:true,textContent:''};
+ const button={disabled:false,addEventListener:(k,fn)=>handlers.primary=fn};
+ const secondary={disabled:false,addEventListener:(k,fn)=>handlers.secondary=fn};
+ const gate={hidden:true,innerHTML:'',replaceChildren(){this.innerHTML=''},querySelector(s){return s==='h2'?{focus(){}}:s==='.tf161-primary'?button:s==='.tf161-secondary'?secondary:status}};
+ const mem=new Map([['taskflow_permissions_intro_v53','done'],['taskflow_location_decision_v52',decision],['taskflow_location_v52',JSON.stringify({latitude:15,longitude:-91})]]);
+ const localStorage={getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+ const document={hidden:false,getElementById:()=>gate,dispatchEvent(){},addEventListener:(name,fn)=>events[name]=fn};
+ const window={isSecureContext:true,TaskFlowPoliciesV161:{isAccepted:()=>true},addEventListener:(name,fn)=>winEvents[name]=fn};
+ const navigator={permissions:{query:async()=>{queries++;return {get state(){return state},addEventListener:(k,fn)=>revoked=fn}}},geolocation:{getCurrentPosition(ok,fail){lookups++;state==='granted'?ok({coords:{latitude:15,longitude:-91,accuracy:100},timestamp:1}):fail({code:1})}}};
+ vm.runInNewContext(code,{window,document,navigator,localStorage,CustomEvent:class{},setInterval(){},Date,Promise});
+ const settle=()=>new Promise(resolve=>setImmediate(resolve));await settle();
+ return {gate,window,document,events,handlers,mem,status,settle,get lookups(){return lookups},change(v){state=v;revoked?.()}};
+}
+const denied=await scenario('denied');assert.equal(denied.gate.hidden,false);assert.equal(denied.lookups,0);
+assert.equal(denied.window.TaskFlowPermissionsV53.getCachedLocation(),null);
+denied.handlers.secondary();assert.equal(denied.gate.hidden,true);
+assert.equal(denied.mem.get('taskflow_location_decision_v52'),'device-timezone');
+const granted=await scenario();assert.equal(granted.gate.hidden,true);
+granted.document.hidden=true;granted.change('denied');assert.equal(granted.gate.hidden,true);
+granted.document.hidden=false;granted.events.visibilitychange();assert.equal(granted.gate.hidden,false);
+assert.equal(granted.mem.has('taskflow_location_v52'),false);
+granted.change('granted');granted.handlers.primary();await granted.settle();assert.equal(granted.gate.hidden,true);
+assert.equal(granted.mem.get('taskflow_location_decision_v52'),'granted');
+console.log('OK: solicitud de ubicación, revocación, reanudación, alternativa local, recursos y límites visuales.');
