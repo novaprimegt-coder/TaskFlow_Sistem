@@ -489,7 +489,7 @@ function normalizeCampaign(c){
    if((placement==='entry'||placement==='interaction')&&!((width===1080&&height===1920)||(width===2160&&height===3840)))return null;
    if(type==='video'&&(!Number.isFinite(duration)||duration<9.95||duration>180.05))return null;
    const renderRevision=JSON.stringify([scopeRevision,placement,src,destination,type,width,height,duration,a.sound,c.objective]);
-   return {target,interestTopics,renderRevision,id:String(a.id||c.id).slice(0,140),campaignId:String(c.campaignId||c.id||'').slice(0,140),placement,type,src,destination,mediaWidth:width,mediaHeight:height,objective:c.objective||'awareness',ctaLabel:ctaForObjective(c),sound:type==='video'&&a.sound===true};
+   return {target,interestTopics,renderRevision,id:String(a.id||c.id).slice(0,140),campaignId:String(c.campaignId||c.id||'').slice(0,140),placement,type,src,destination,mediaWidth:width,mediaHeight:height,duration,objective:c.objective||'awareness',ctaLabel:ctaForObjective(c),sound:type==='video'&&a.sound===true};
  }).filter(Boolean)
 }
 const bannerFailures = new Map(), bannerStatus = new Map(), bannerBusy = new Set();
@@ -627,6 +627,7 @@ function apply() {
   const accepted = api.setCreative(ad ? {
    type: ad.type, src: ad.src, destination: trackedDestination(ad), ctaLabel: ad.ctaLabel, sound: ad.sound,
    mediaWidth: ad.mediaWidth, mediaHeight: ad.mediaHeight, adCode: ad.adCode,
+   campaignId: ad.campaignId, creativeId: ad.id, duration: ad.duration,
   } : null);
   activeVerticalAds[placement] = accepted ? ad : null;
   enableUnfilledVerticalPromos(placement, accepted);

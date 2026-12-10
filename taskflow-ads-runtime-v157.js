@@ -650,7 +650,39 @@ function createAdVideo() {
   v.setAttribute('controlsList','nodownload noplaybackrate nofullscreen');
   return v;
 }
-function prepareAdVideo(creative) {
+const RENDITION_ROOT='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-rendition-v1215';
+const renditionId=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{3,128}$/.test(value);
+async function resolveAdVideoRendition(creative){
+  if(!renditionId(creative.campaignId)||!renditionId(creative.creativeId)||!Number.isFinite(creative.duration)||creative.duration<9.95||typeof fetch!=='function')return null;
+  const suffix='/'+encodeURIComponent(creative.campaignId)+'/'+encodeURIComponent(creative.creativeId);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+  try{
+    const response=await fetch(RENDITION_ROOT+'/manifest'+suffix,{signal:controller.signal,mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+    if(!response.ok)return null;
+    const row=await response.json();
+    if(row.source!==creative.src||row.url!==RENDITION_ROOT+'/media'+suffix||row.width!==1080||row.height!==1920||!Number.isFinite(row.duration)||Math.abs(row.duration-creative.duration)>.25||!Number.isSafeInteger(row.bytes)||row.bytes<1||row.bytes>8*1024*1024)return null;
+    return {...creative,src:row.url,mediaWidth:row.width,mediaHeight:row.height};
+  }catch(_){return null}finally{clearTimeout(timer)}
+}
+function prepareAdVideo(creative){
+  if(!renditionId(creative.campaignId)||!renditionId(creative.creativeId)||!Number.isFinite(creative.duration))return prepareAdVideoSource(creative);
+  let cancelled=false,active=null;
+  const promise=(async()=>{
+    const variant=await resolveAdVideoRendition(creative);
+    if(cancelled)return null;
+    if(variant){
+      active=prepareAdVideoSource(variant,true);
+      const node=await active.promise;
+      if(cancelled)return null;
+      if(node)return node;
+    }
+    if(cancelled)return null;
+    active=prepareAdVideoSource(creative);
+    return active.promise;
+  })();
+  return {promise,cancel(){cancelled=true;active?.cancel()}};
+}
+function prepareAdVideoSource(creative,progressive=false) {
   const node=createAdVideo();
   let done=false,accepted=false,interval=0,timeout=0,resolve,local=false;
   const events=['loadedmetadata','loadeddata','progress','canplay','canplaythrough','durationchange'];
@@ -676,10 +708,12 @@ function prepareAdVideo(creative) {
   node.addEventListener('error',failed);
   interval=setInterval(check,250);
   void (async()=>{
-    const blob=await fetchCompleteAdFile(creative.src,'video');
+    // The verified lightweight MP4 is fast-start encoded. Use native byte
+    // ranges immediately rather than waiting for its entire download.
+    const blob=progressive?null:await fetchCompleteAdFile(creative.src,'video');
     if(done)return;
     local=Boolean(blob);
-    timeout=setTimeout(failed,local?12000:VIDEO_PRELOAD_LIMIT_MS);
+    timeout=setTimeout(failed,local?12000:progressive?20000:VIDEO_PRELOAD_LIMIT_MS);
     setLocalAdSource(node,blob,creative.src);node.load();check();
   })().catch(failed);
   return {promise,cancel(){if(!done)finish(false);else if(accepted){accepted=false;disposeMedia(node)}}};
@@ -1033,6 +1067,9 @@ function createVerticalAd({placement, id, part}) {
     const next = ['image', 'gif', 'video'].includes(type) && src ? {
       type, src, destination: adUrl(input.destination, true),
       mediaWidth: Number(input.mediaWidth) || 0, mediaHeight: Number(input.mediaHeight) || 0,
+      campaignId: renditionId(input.campaignId)?input.campaignId:'',
+      creativeId: renditionId(input.creativeId)?input.creativeId:'',
+      duration: Number(input.duration)||0,
       ctaLabel: String(input.ctaLabel || 'Conocer más').slice(0, 42), sound: type === 'video' && input.sound === true,
       adCode: /^[0-9]{6}$/.test(String(input.adCode||'')) ? String(input.adCode) : '',
     } : null;

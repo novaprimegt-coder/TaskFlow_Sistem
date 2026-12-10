@@ -235,3 +235,20 @@ test("sin conexión se exige medio real y reserva suficiente; no se eligen anunc
  assert.equal(ctx.canFinishOfflineMedia({tagName:"IMG",complete:true,naturalWidth:1080},0,false),true);
  assert.equal(ctx.canFinishOfflineMedia({tagName:"IMG",complete:false,naturalWidth:1080},0,false),false);
 });
+
+test("la copia de reproducción debe corresponder exactamente al creativo seleccionado",async()=>{
+ const src=read("taskflow-ads-runtime-v157.js");
+ const a=src.indexOf("const RENDITION_ROOT="),b=src.indexOf("function prepareAdVideoSource(",a);
+ let response,requests=0;
+ const ctx={AbortController,setTimeout,clearTimeout,encodeURIComponent,fetch:async()=>{requests++;return {ok:true,json:async()=>response}},prepareAdVideoSource:()=>({promise:Promise.resolve(null),cancel(){}})};
+ runInNewContext(src.slice(a,b)+"\nthis.resolveVariant=resolveAdVideoRendition;",ctx);
+ const creative={campaignId:"cmp123",creativeId:"ad123",duration:33.55,src:"https://example.test/original.mp4",mediaWidth:2160,mediaHeight:3840};
+ const url="https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-rendition-v1215/media/cmp123/ad123";
+ response={source:creative.src,url,width:1080,height:1920,duration:33.55,bytes:3000000};
+ assert.equal((await ctx.resolveVariant(creative)).src,url);
+ for(const invalid of [{source:"https://example.test/other.mp4"},{url:"https://example.test/other.mp4"},{width:720},{duration:20},{bytes:9000000}]){
+  const prev=response;response={...response,...invalid};assert.equal(await ctx.resolveVariant(creative),null);response=prev;
+ }
+ const before=requests;assert.equal(await ctx.resolveVariant({...creative,campaignId:"../unsafe"}),null);assert.equal(requests,before);
+ assert.match(src,/prepareAdVideoSource\(variant,true\)/);assert.match(src,/active=prepareAdVideoSource\(creative\)/);
+});

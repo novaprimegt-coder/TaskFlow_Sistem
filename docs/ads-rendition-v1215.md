@@ -1,0 +1,7 @@
+# ADS V12.15 — delivery priority and lightweight playback
+
+The public approved creative and private selection remain authoritative. The original is untouched. An optional, source-bound 1080×1920 H.264/AAC fast-start playback copy is stored privately in the existing Google Drive archive. A restricted Supabase Edge service verifies current publication and commercial eligibility, exposes only registered renditions with byte ranges, and never exposes Drive IDs or credentials. Missing, mismatched, revoked or unavailable copies fall back to the original source; analytics continue to use the original campaign/creative selection.
+
+The one-time GitHub push workflow encodes the two currently approved videos and authenticates via repository/branch/workflow-bound GitHub OIDC. It verifies actual dimensions, original duration, SHA-256, HTTP 206 and decoded first ten seconds. No test impressions or billing changes. The write endpoint expires 2026-12-10 23:00 UTC; disable it after the run. Do not leave credentials or public Drive sharing. This conversion does not yet constitute a general transcoding service for all future campaigns.
+
+The player no longer inserts the house promo while a selected ad is preparing. Late selections can prepare during an open house promo and supersede it once ready. Progressive startup requires 2–3 seconds of contiguous data, not 10–15 seconds. Cached local files retain existing bounded/offline behavior.

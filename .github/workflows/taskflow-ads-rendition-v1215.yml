@@ -1,0 +1,54 @@
+name: TaskFlow ADS - real campaign lightweight rendition
+on:
+  push:
+    branches: ['fix/ads-v12-15-paid-entry-priority']
+    paths: ['.github/workflows/taskflow-ads-rendition-v1215.yml']
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  encode:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Prepare encoder
+        run: sudo apt-get install -y --no-install-recommends ffmpeg jq
+      - name: Encode and verify approved campaign
+        shell: bash
+        run: |
+          set -euo pipefail
+          base='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-rendition-v1215'
+          cid='cmp_mxi10mj2_tjzfdie'
+          curl --fail --silent --show-error --retry 2 --max-time 25 "https://firestore.googleapis.com/v1/projects/taskflow-b0ece/databases/(default)/documents/adsPublicCampaigns/$cid" -o /tmp/catalog.json
+          jq -e '.fields.status.stringValue=="active" and .fields.approvalStatus.stringValue=="approved"' /tmp/catalog.json >/dev/null
+          for aid in ad_mxi10mja_8ues5fv ad_mxi15hgr_yzo1hnv; do
+            source_url="$(jq -er --arg id "$aid" '.fields.ads.arrayValue.values[].mapValue.fields | select(.id.stringValue==$id and .type.stringValue=="video") | .src.stringValue' /tmp/catalog.json)"
+            expected_duration="$(jq -er --arg id "$aid" '.fields.ads.arrayValue.values[].mapValue.fields | select(.id.stringValue==$id) | (.duration.doubleValue // .duration.integerValue)' /tmp/catalog.json)"
+            [[ "$source_url" == https://kt6bgw5amx9a1vij.public.blob.vercel-storage.com/ads/media/*/"$cid"/"$aid"/*.mp4 ]]
+            curl --fail --silent --show-error --retry 2 --max-time 150 "$source_url" -o /tmp/original.mp4
+            original_size="$(stat -c%s /tmp/original.mp4)"
+            original_sha="$(sha256sum /tmp/original.mp4 | cut -d' ' -f1)"
+            if [[ "${previous_sha:-}" != "$original_sha" ]]; then
+              ffmpeg -hide_banner -loglevel error -y -i /tmp/original.mp4 -map 0:v:0 -map '0:a:0?' -vf 'scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24' -c:v libx264 -preset fast -profile:v high -level 4.0 -pix_fmt yuv420p -b:v 650k -maxrate 850k -bufsize 1300k -g 48 -c:a aac -b:a 64k -movflags +faststart /tmp/rendition.mp4
+            fi
+            previous_sha="$original_sha"
+            ffprobe -v error -show_streams -show_format -of json /tmp/rendition.mp4 >/tmp/probe.json
+            jq -e '.streams | any(.codec_type=="video" and .codec_name=="h264" and .width==1080 and .height==1920)' /tmp/probe.json >/dev/null
+            duration="$(jq -er '.format.duration' /tmp/probe.json)"
+            python3 -c 'import sys; assert abs(float(sys.argv[1])-float(sys.argv[2]))<=.25' "$duration" "$expected_duration"
+            size="$(stat -c%s /tmp/rendition.mp4)"
+            [[ "$size" -gt 0 && "$size" -lt 8388608 && "$size" -lt "$original_size" ]]
+            sha="$(sha256sum /tmp/rendition.mp4 | cut -d' ' -f1)"
+            jwt="$(curl --fail --silent --show-error --max-time 20 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=taskflow-ads-rendition-v1215" | jq -er '.value')"
+            echo "::add-mask::$jwt"
+            curl --fail-with-body --silent --show-error --max-time 120 -H "Authorization: Bearer $jwt" -H 'Content-Type: video/mp4' -H "X-Original-Source: $source_url" -H "X-Duration: $duration" -H 'X-Width: 1080' -H 'X-Height: 1920' -H "X-SHA256: $sha" --data-binary @/tmp/rendition.mp4 "$base/ingest/$cid/$aid" | jq -e '.ok==true'
+            unset jwt
+            curl --fail --silent --show-error --max-time 30 "$base/manifest/$cid/$aid" | jq -e --arg src "$source_url" --argjson bytes "$size" '.source==$src and .bytes==$bytes and .width==1080 and .height==1920'
+            curl --fail --silent --show-error --max-time 30 -H 'Range: bytes=0-63' -D /tmp/headers "$base/media/$cid/$aid" -o /tmp/range.bin
+            grep -iq '^HTTP/.* 206' /tmp/headers
+            head -c 64 /tmp/rendition.mp4 | cmp - /tmp/range.bin
+            curl --fail --silent --show-error --max-time 60 "$base/media/$cid/$aid" -o /tmp/readback.mp4
+            [[ "$(sha256sum /tmp/readback.mp4 | cut -d' ' -f1)" == "$sha" ]]
+            ffmpeg -hide_banner -loglevel error -i /tmp/readback.mp4 -map 0:v:0 -t 10 -f null -
+            printf 'Verified creative %s: %s original bytes -> %s playback bytes, duration %ss, range and SHA-256 match.\n' "$aid" "$original_size" "$size" "$duration"
+          done
