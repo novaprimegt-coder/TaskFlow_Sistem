@@ -701,7 +701,10 @@ function prepareAdVideoSource(creative,progressive=false) {
     if(!exactVideo(node)||(creative.mediaWidth&&node.videoWidth!==creative.mediaWidth)||
        (creative.mediaHeight&&node.videoHeight!==creative.mediaHeight)){finish(false);return}
     const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-    if(local?node.readyState>=3:videoBufferReady(node,videoStartBuffer(node,connection)))finish(true);
+    // Chrome may suspend preload while reporting HAVE_ENOUGH_DATA; do not
+    // deadlock on a synthetic seconds threshold for a verified small rendition.
+    const ready=local?node.readyState>=3:progressive?(node.readyState>=4||videoBufferReady(node,1)):videoBufferReady(node,videoStartBuffer(node,connection));
+    if(ready)finish(true);
   }
   function failed(){finish(false)}
   for(const event of events)node.addEventListener(event,check);

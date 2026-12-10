@@ -10,7 +10,7 @@ const fields=(await catalog.json()).fields;
 assert.equal(fields.status.stringValue,'active');assert.equal(fields.approvalStatus.stringValue,'approved');
 const entries=fields.ads.arrayValue.values.map(x=>x.mapValue.fields);
 const runtime=readFileSync(new URL('../taskflow-ads-runtime-v157.js',import.meta.url),'utf8');
-const source=runtime.slice(runtime.indexOf('const WIDTH = 1080;'),runtime.indexOf('function sponsorLink(')).replace("function failed(){finish(false)}","function failed(){console.log('QA video failure:',node.error?.code||0,node.error?.message||'',node.readyState,node.videoWidth,node.videoHeight,node.duration);finish(false)}");
+const source=runtime.slice(runtime.indexOf('const WIDTH = 1080;'),runtime.indexOf('function sponsorLink(')).replace("function failed(){finish(false)}","function failed(){console.log('QA video failure:',node.error?.code||0,node.error?.message||'',node.readyState,node.videoWidth,node.videoHeight,node.duration,Array.from({length:node.buffered.length},(_,i)=>[node.buffered.start(i),node.buffered.end(i)]));finish(false)}");
 assert.ok(source.includes('function prepareAdVideo('));
 const server=createServer((_,res)=>{res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><html><body></body></html>')});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
