@@ -31,13 +31,13 @@ test('video de diez segundos usa duración real y conserva HD autorizado',async(
 });
 test('error, cancelación y contenido incompleto liberan el reproductor',async()=>{
  for(const mode of ['error','abort','timeout']){
-  const h=harness(),job=h.context.prepare(creative);await Promise.resolve();const n=h.node;
-  if(mode==='error')n.fire('error');else if(mode==='abort')job.cancel();else [...h.timers.values()].at(-1)();
+  const h=harness(),job=h.context.prepare(creative);await new Promise(resolve=>setImmediate(resolve));const n=h.node;
+  if(mode==='error')n.fire('error');else if(mode==='abort')job.cancel();else {assert.equal(h.timers.size,2);[...h.timers.values()].at(-1)();}
   assert.equal(await job.promise,null);assert.equal(n.src,'');assert.equal(h.timers.size,0);
  }
 });
 test('formato o dimensiones ajenas se rechazan',async()=>{
- const h=harness(),job=h.context.prepare(creative);await Promise.resolve();const n=h.node;n.videoWidth=720;n.readyState=3;n.ranges=[[0,30]];n.fire('loadedmetadata');assert.equal(await job.promise,null);
+ const h=harness(),job=h.context.prepare(creative);await new Promise(resolve=>setImmediate(resolve));const n=h.node;n.videoWidth=720;n.readyState=3;n.ranges=[[0,30]];n.fire('loadedmetadata');assert.equal(await job.promise,null);
 });
 test('contador solo avanza con video real; bloqueo prolongado libera interfaz',()=>{
  const v=new FakeVideo();v.readyState=4;v.paused=false;
