@@ -135,8 +135,8 @@ test("precarga exige reserva contigua de video y no solo el primer fotograma",()
 });
 test("el reproductor reutiliza la precarga y cancela al reemplazar o retirar el creativo",()=>{
  const src=read("taskflow-ads-runtime-v157.js");
- assert.match(src,/const selected=creative,pending=prepareAdMedia\(selected\)/);
- assert.match(src,/preparedMedia\|\|prepareAdMedia\(selected\)/);
+ assert.match(src,/const selected=creative,pending=prepareAdMedia\(selected,true\)/);
+ assert.match(src,/preparedMedia\|\|prepareAdMedia\(selected,placement==='entry'\)/);
  assert.match(src,/preparedMedia\?\.cancel\(\);preparedMedia=null/);
  assert.match(src,/VIDEO_PRELOAD_LIMIT_MS = 45000/);
  assert.match(src,/if\(!valid\)disposeMedia\(node\)/);
@@ -193,7 +193,7 @@ test("prioridad del anuncio patrocinado durante la espera y promoción interna",
  assert.match(src,/detail:\{promo:wasPromo\}/);
  assert.match(bridge,/placement==='entry' && event.detail\?\.promo && activeVerticalAds.entry\)\{applyWhenReady\(\);return;\}/);
  assert.match(bridge,/api\?\.isPromo\?\.\(\)/);
- assert.match(bridge,/setEntryInventoryPending\?\.\(eligible&&!selectionChecked\)/);
+ assert.match(bridge,/setEntryInventoryPending\?\.\(audienceIsCurrent\(\)&&\(!catalogChecked\|\|\(eligible&&!selectionChecked\)\)\)/);
  assert.match(bridge,/setTimeout\(\(\)=>\{verticalFailures.delete\(rejectedSrc\)/);
 });
 test("desconexión conserva únicamente el anuncio visible, aprobado y preparado de la misma cuenta",()=>{
@@ -203,7 +203,7 @@ test("desconexión conserva únicamente el anuncio visible, aprobado y preparado
  let permitted=true,account="u1",prepared=true,sponsored=true,closed=0,removed=0;
  const api={isSponsored:()=>sponsored,canFinishOffline:()=>prepared,setCreative:()=>removed++,close:()=>closed++};
  const ctx={navigator:{onLine:false},adsPermitted:()=>permitted,audienceState:"available",audienceKey:x=>x,signedInAccount:()=>account,audienceScope:"u1",catalog:[ad],adEligible:()=>true,
-  recommendations:new Map(),checkedSlots:new Set(),bannerStatus:new Map(),bannerSlots:()=>[],window:{},VERTICAL_PLACEMENTS:["entry"],verticalApi:()=>api,activeVerticalAds:{entry:ad}};
+  entryStartupToken:null,recommendations:new Map(),checkedSlots:new Set(),bannerStatus:new Map(),bannerSlots:()=>[],window:{},VERTICAL_PLACEMENTS:["entry"],verticalApi:()=>api,activeVerticalAds:{entry:ad}};
  runInNewContext(src.slice(start,end),ctx);
  assert.equal(ctx.canPreserveOfflineVertical("entry",api,ad),true);ctx.clearSelections(true);
  assert.equal(ctx.activeVerticalAds.entry,ad);assert.equal(closed,0);assert.equal(removed,0);
@@ -250,7 +250,7 @@ test("la copia de reproducción debe corresponder exactamente al creativo selecc
   const prev=response;response={...response,...invalid};assert.equal(await ctx.resolveVariant(creative),null);response=prev;
  }
  const before=requests;assert.equal(await ctx.resolveVariant({...creative,campaignId:"../unsafe"}),null);assert.equal(requests,before);
- assert.match(src,/prepareAdVideoSource\(variant,true\)/);assert.match(src,/active=prepareAdVideoSource\(creative\)/);
+ assert.match(src,/prepareAdVideoSource\(variant,true\)/);assert.match(src,/active=prepareAdVideoSource\(creative,false,0,fastEntry\)/);
 });
 
 test("calidad alta solo en conexión suficiente y sin ahorro de datos",()=>{
@@ -261,4 +261,27 @@ test("calidad alta solo en conexión suficiente y sin ahorro de datos",()=>{
  assert.match(src,/prepareAdVideoSource\(hq,true,6000\)/);
  assert.match(src,/const variant=await lightPromise/);
  assert.match(src,/else if\(banner\)releaseAdObjectURL\(node\)/);
+});
+
+test("inicio adelanta token sin reutilizarlo entre cuentas ni emitir selecciones sin permiso",async()=>{
+ const src=read("taskflow-ads-bridge.js"),a=src.indexOf("let entryStartupToken=null;"),b=src.indexOf("const audienceKey",a);
+ let uid="account-a",permitted=true,requests=0,resolve;
+ const ctx={Date,signedInAccount:()=>uid,audienceIsCurrent:()=>permitted,verticalApi:()=>({hasShown:()=>false}),audienceScope:uid,deliveryToken:()=>{requests++;return new Promise(r=>{resolve=r})}};
+ runInNewContext(src.slice(a,b),ctx);
+ ctx.warmEntryStartupToken();ctx.warmEntryStartupToken();assert.equal(requests,1);
+ const token=ctx.takeEntryStartupToken(uid);resolve("fixture");assert.equal(await token,"fixture");assert.equal(requests,1);
+ ctx.warmEntryStartupToken();const pending=ctx.takeEntryStartupToken(uid);uid="account-b";ctx.audienceScope=uid;resolve("old");assert.equal(await pending,null);
+ permitted=false;ctx.warmEntryStartupToken();assert.equal(requests,2);
+ assert.match(src,/warmEntryStartupToken\(\);\n  if\(!refreshing\)void refresh\(\)/);
+});
+test("ingreso usa medio nativo directo sin esperar descarga completa ni alterar otros espacios",()=>{
+ const src=read("taskflow-ads-runtime-v157.js");
+ assert.match(src,/fastEntry\?cachedEntryMedia\(creative.src,'video'\):await fetchCompleteAdFile/);
+ assert.match(src,/fastEntry\?cachedEntryMedia\(creative.src,creative.type\):await fetchCompleteAdFile/);
+ assert.match(src,/function prepareAdMedia\(creative,fastEntry=false\)/);
+ assert.match(src,/window.TaskFlowAdsV50.prepareBanner=creative=>prepareAdImage\(creative,\{banner:true\}\)/);
+ assert.match(src,/placement === 'entry' && window.TaskFlowNoAds\?\.canShowAds\?\.\(\)!==true/);
+ assert.match(src,/if \(!canStart\(\)\) return false/);
+ assert.match(index,/link.rel='preconnect'/);
+ assert.match(index,/const SPLASH_MS=10000/);
 });
