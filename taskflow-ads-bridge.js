@@ -93,7 +93,7 @@ async function loadRecommendations() {
  const scope = audienceScope;
  const revision = catalogRevision;
  const topic = selectedTopic;
- const token = await deliveryToken();
+ const token = await takeEntryStartupToken(scope);
  if (scope !== audienceScope || revision !== catalogRevision || !audienceIsCurrent()) return;
  if (!token) { settleUnavailable(); retryRecommendations(4000); return; }
  const slots = bannerSlots().filter(slot => document.getElementById(slot))
@@ -165,6 +165,25 @@ async function deliveryToken() {
  } catch (_) { return null; } finally { clearTimeout(timer); }
 }
 
+// Warm only the current, authorized account's existing Firebase token
+// while the public catalog is being fetched. Never persist the token.
+let entryStartupToken=null;
+function warmEntryStartupToken(){
+ const uid=signedInAccount();
+ if(!uid||!audienceIsCurrent()||verticalApi('entry')?.hasShown?.())return;
+ if(entryStartupToken?.uid===uid&&Date.now()-entryStartupToken.at<5000)return;
+ entryStartupToken={uid,at:Date.now(),promise:deliveryToken()};
+}
+async function takeEntryStartupToken(scope){
+ const warm=entryStartupToken;
+ entryStartupToken=null;
+ if(warm&&warm.uid===scope&&Date.now()-warm.at<5000){
+  const token=await warm.promise;
+  if(scope!==audienceScope||!audienceIsCurrent())return null;
+  if(token)return token;
+ }
+ return deliveryToken();
+}
 const audienceKey = account => account ? account : '';
 const audienceIsCurrent = () => adsPermitted() && navigator.onLine !== false && audienceState === 'available' &&
  audienceKey(signedInAccount(), sectionTopic()) === audienceScope;
@@ -177,6 +196,7 @@ function canPreserveOfflineVertical(placement,api,active){
   catalog.some(ad=>ad.placement===placement&&ad.campaignId===active.campaignId&&ad.id===active.id&&ad.renderRevision===active.renderRevision&&adEligible(ad));
 }
 function clearSelections(preservePlaying=false) {
+ entryStartupToken=null;
  recommendations.clear();
  checkedSlots.clear();
  bannerStatus.clear();
@@ -599,7 +619,7 @@ function enableUnfilledVerticalPromos(placement, creative) {
  const catalogChecked = lastRefresh > 0 || Boolean(lastError) || navigator.onLine === false;
  const eligible = catalog.some(ad => ad.placement === placement && adEligible(ad));
  const selectionChecked = !eligible || checkedSlots.has(placement) || !audienceIsCurrent();
- if(placement==='entry')window.TaskFlowAdsV50.setEntryInventoryPending?.(eligible&&!selectionChecked);
+ if(placement==='entry')window.TaskFlowAdsV50.setEntryInventoryPending?.(audienceIsCurrent()&&(!catalogChecked||(eligible&&!selectionChecked)));
  window.TaskFlowAdsV50.setPromoReady(placement,
   !creative && canShowPromo(placement, placement) && catalogChecked && selectionChecked);
 }
@@ -884,6 +904,12 @@ function updateAudience() {
  }
  selectedTopic = topic;
  audienceState = account ? 'available' : authSettled || Date.now() >= audienceDeadline ? 'unavailable' : 'pending';
+ // Auth/age/no-ads confirmation may arrive after the first boot refresh.
+ // Start both operations immediately, rather than waiting for the next poll.
+ if(audienceIsCurrent()&&!verticalApi('entry')?.hasShown?.()&&!lastRefresh){
+  warmEntryStartupToken();
+  if(!refreshing)void refresh();
+ }
  applyWhenReady();
  if (audienceIsCurrent()) void refreshRecommendations();
  withdrawPreviousArea();
@@ -900,9 +926,9 @@ function boot() {
   observer.observe(frame,{attributes:true,attributeFilter:['class']});
   observer.observe(panel,{attributes:true,attributeFilter:['data-tf-routine']});
  }
+ updateAudience();
  void refresh();
  void connectLiveCatalog();
- updateAudience();
  void Promise.resolve(window.TaskFlowFirebase?.initialize?.()).then(() => {
   authSettled = true;
   updateAudience();
