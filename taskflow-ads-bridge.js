@@ -669,7 +669,11 @@ function finishVertical(placement, rejectedSrc) {
 }
 
 for (const placement of VERTICAL_PLACEMENTS) {
- document.addEventListener('taskflow:' + placement + '-ad-complete', () => finishVertical(placement));
+ document.addEventListener('taskflow:' + placement + '-ad-complete', event => {
+  // A local entry promo is not the selected paid creative: keep its token.
+  if(placement==='entry' && event.detail?.promo && activeVerticalAds.entry){applyWhenReady();return;}
+  finishVertical(placement);
+ });
 }
 document.addEventListener('taskflow:entry-ad-reentered', () => { void refreshRecommendations(); });
 document.addEventListener('taskflow:ad-media-rejected', event => {
@@ -928,7 +932,7 @@ document.addEventListener('taskflow:ads-profile-updated',()=>{
 });
 document.addEventListener('taskflow:noads-status-updated', e => {
  if (!adsPermitted()) { stopLiveCatalog(); apply(); }
- else { void connectLiveCatalog(); void refresh(); }
+ else { updateAudience(); void connectLiveCatalog(); void refresh(); void refreshRecommendations(); }
 });
 document.addEventListener('visibilitychange', () => {
  if (document.hidden) return;

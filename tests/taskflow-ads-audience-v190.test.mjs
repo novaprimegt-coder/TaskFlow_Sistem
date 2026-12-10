@@ -176,3 +176,26 @@ test("caché multimedia completa, acotada, compartida y sin alterar originales",
  assert.match(src,/releaseAdObjectURL/);
  assert.match(read("taskflow-ads-bridge.js"),/TaskFlowAdsV50\.prepareBanner\(ad\)/);
 });
+
+test("anuncio de ingreso: espera acotada y promoción local sin consumir campaña",async()=>{
+ const src=read("taskflow-ads-runtime-v157.js"), bridge=read("taskflow-ads-bridge.js");
+ const a=src.indexOf("function waitForEntryCreative("),b=src.indexOf("let showTimer",a);
+ let timeout,cleared=0;
+ const ctx={ENTRY_AD_GRACE_MS:8000,setTimeout:(fn,ms)=>{assert.equal(ms,8000);timeout=fn;return 1},clearTimeout:()=>cleared++};
+ runInNewContext(src.slice(a,b),ctx);
+ const node={ready:true};
+ assert.equal((await ctx.waitForEntryCreative(Promise.resolve(node))).node,node);
+ assert.equal(cleared,1);
+ let complete;
+ const preparation=new Promise(resolve=>complete=resolve);
+ const waiting=ctx.waitForEntryCreative(preparation);
+ timeout();assert.equal((await waiting).timedOut,true);
+ complete(node);assert.equal(await preparation,node);
+ assert.match(src,/promoReady\.has\('entry'\) \|\| entryFallbackDue\(\)/);
+ assert.match(src,/armEntryFallback\(\);scheduleVerticalAds\(\)/);
+ assert.match(src,/if\(result\.timedOut\)\{[\s\S]*?showMedia\(promoLink\(placement\)/);
+ assert.match(src,/detail:\{promo:wasPromo\}/);
+ assert.match(bridge,/placement==='entry' && event\.detail\?\.promo && activeVerticalAds\.entry\)\{applyWhenReady\(\);return;\}/);
+ assert.match(src,/const available = \(\) => promosEnabled && !document\.hidden && !permissionsOpen\(\) && canShowAds\(\)/);
+ assert.match(bridge,/else \{ updateAudience\(\); void connectLiveCatalog\(\); void refresh\(\); void refreshRecommendations\(\); \}/);
+});

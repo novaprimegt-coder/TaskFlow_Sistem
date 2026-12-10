@@ -510,6 +510,7 @@ const VIDEO_MAX_SECONDS = 180;
 const VIDEO_TOLERANCE = .05;
 const REQUIRED_TAPS = 10;
 const VIDEO_STALL_MS = 8000;
+const ENTRY_AD_GRACE_MS = 8000;
 const COUNT_KEY = 'taskflow_interaction_ad_count_v160';
 
 function adUrl(value, destination = false) {
@@ -953,7 +954,7 @@ function createVerticalAd({placement, id, part}) {
   }
 
   async function start(canStart) {
-    const allowPromo = () => promosEnabled && promoReady.has(placement);
+    const allowPromo = () => promosEnabled && (promoReady.has(placement) || (placement === 'entry' && entryFallbackDue()));
     if (starting || media || (!creative && !allowPromo()) || !canStart()) return false;
     starting = true;
     try {
@@ -969,7 +970,16 @@ function createVerticalAd({placement, id, part}) {
       }
       const pending=preparedMedia||prepareAdMedia(selected);
       preparedMedia=pending;
-      const node=await pending.promise;
+      // Keep the selected creative preparing while the existing local ad fills
+      // a slow first entry. A local promo never consumes a paid selection.
+      const result = placement==='entry' && !entryShown && promosEnabled
+        ? await waitForEntryCreative(pending.promise) : {node:await pending.promise};
+      if(result.timedOut){
+        if(creative!==selected || !canStart())return false;
+        showMedia(promoLink(placement), {promo:true,ctaLabel:'Crear campaña'});
+        return true;
+      }
+      const node=result.node;
       if(preparedMedia===pending)preparedMedia=null;
       if (creative !== selected || !canStart()) {
         disposeMedia(node);
@@ -992,6 +1002,7 @@ function createVerticalAd({placement, id, part}) {
   function close(force = false, rejectedSrc = '') {
     if (!media || (button.disabled && force !== true)) return false;
     const node = media;
+    const wasPromo = showingPromo;
     media = null;
     playingCreative = null;
     stopVideoWatch?.();stopVideoWatch=null;videoRecovering=false;
@@ -1007,7 +1018,7 @@ function createVerticalAd({placement, id, part}) {
     if (previousFocus?.isConnected) previousFocus.focus?.({preventScroll: true});
     previousFocus = null;
     if(rejectedSrc)document.dispatchEvent(new CustomEvent('taskflow:ad-media-rejected',{detail:{placement,src:rejectedSrc}}));
-    document.dispatchEvent(new Event('taskflow:' + placement + '-ad-complete'));
+    document.dispatchEvent(new CustomEvent('taskflow:' + placement + '-ad-complete',{detail:{promo:wasPromo}}));
     return true;
   }
 
@@ -1052,6 +1063,16 @@ const adSpec = {
 };
 
 let entryShown = false, entrySponsoredShown = false;
+let entryFallbackAt = Date.now()+ENTRY_AD_GRACE_MS, entryFallbackTimer = 0;
+const entryFallbackDue = () => !entryShown && Date.now() >= entryFallbackAt;
+function armEntryFallback(){
+  clearTimeout(entryFallbackTimer);
+  entryFallbackTimer=setTimeout(scheduleVerticalAds,Math.max(0,entryFallbackAt-Date.now()));
+}
+function waitForEntryCreative(promise){
+  let timer;
+  return Promise.race([promise.then(node=>({node})),new Promise(resolve=>{timer=setTimeout(()=>resolve({timedOut:true}),ENTRY_AD_GRACE_MS)})]).finally(()=>clearTimeout(timer));
+}
 let showTimer = 0;
 let clickCount = 0;
 function readCount() {
@@ -1099,7 +1120,7 @@ function scheduleVerticalAds() {
   // Esperar a que termine la acción del toque antes de presentar el diálogo.
   showTimer = setTimeout(() => {
     showTimer = 0;
-    if (entryOpportunity() && (entry.getCreative() || (!entryShown && promoReady.has('entry')))) {
+    if (entryOpportunity() && (entry.getCreative() || (!entryShown && (promoReady.has('entry') || entryFallbackDue())))) {
       if(!entry.isRunning())void showEntry();
     } else if (interactionArmed) void showInteraction();
   }, 0);
@@ -1142,6 +1163,7 @@ new MutationObserver(scheduleVerticalAds).observe(document.documentElement, {
 window.addEventListener('pageshow', event => {
   if (event.persisted && !entry.isOpen()) {
     entryShown = false;entrySponsoredShown=false;
+    entryFallbackAt=Date.now()+ENTRY_AD_GRACE_MS;armEntryFallback();
     setPromoReady('entry', false);
     document.dispatchEvent(new Event('taskflow:entry-ad-reentered'));
   }
@@ -1157,6 +1179,7 @@ setTimeout(() => {
   for (const id of BANNER_IDS) renderBanner(id, null);
   for (const placement of ['entry', 'interaction']) setPromoReady(placement, true);
 }, 15000);
+armEntryFallback();scheduleVerticalAds();
 mountBanners();
 const layout = new MutationObserver(queueMount);
 for (const selector of ['.wrap', '#sideMenu', '#windowContainer', '#windowContent']) {
