@@ -100,7 +100,7 @@ async function loadRecommendations() {
   .map(slot => ({placement: 'banner', slot}));
  for (const placement of VERTICAL_PLACEMENTS) {
   const api = verticalApi(placement);
-  if (!api?.hasShown?.() && !api?.isRunning?.()) slots.push({placement, slot: placement});
+  if (!api?.hasShown?.() && (!api?.isRunning?.() || (placement==='entry'&&api?.isPromo?.()))) slots.push({placement, slot: placement});
  }
  await Promise.all(slots.map(async ({placement, slot}) => {
   const candidates = catalog.filter(ad => ad.placement === placement && adEligible(ad));
@@ -599,6 +599,7 @@ function enableUnfilledVerticalPromos(placement, creative) {
  const catalogChecked = lastRefresh > 0 || Boolean(lastError) || navigator.onLine === false;
  const eligible = catalog.some(ad => ad.placement === placement && adEligible(ad));
  const selectionChecked = !eligible || checkedSlots.has(placement) || !audienceIsCurrent();
+ if(placement==='entry')window.TaskFlowAdsV50.setEntryInventoryPending?.(eligible&&!selectionChecked);
  window.TaskFlowAdsV50.setPromoReady(placement,
   !creative && canShowPromo(placement, placement) && catalogChecked && selectionChecked);
 }
@@ -620,7 +621,7 @@ function apply() {
    if (api.isSponsored?.()) api.close(true);
   }
   if (!adsPermitted()) {api.setCreative(null);api.close(true);activeVerticalAds[placement]=null;continue;}
-  if (api.isRunning() || api.hasShown?.()) continue;
+  if ((api.isRunning() && !(placement==='entry'&&api.isPromo?.())) || api.hasShown?.()) continue;
   const ad = selectedCreatives(placement, placement, verticalFailures)[0];
   if (ad && activeVerticalAds[placement]?.selectionToken === ad.selectionToken) continue;
   const accepted = api.setCreative(ad ? {
@@ -668,7 +669,11 @@ function finishVertical(placement, rejectedSrc) {
  checkedSlots.delete(placement);
  if (rejectedSrc) {
   verticalFailures.set(rejectedSrc, Date.now() + BANNER_RETRY_MS);
+  window.TaskFlowAdsV50?.setEntryInventoryPending?.(false);
   window.TaskFlowAdsV50?.setPromoReady?.(placement, true);
+  // Reapply even if the public catalog has not changed and the server
+  // returned a valid recommendation during the local cooldown.
+  setTimeout(()=>{verticalFailures.delete(rejectedSrc);if(adsPermitted()){applyWhenReady();void refreshRecommendations()}},BANNER_RETRY_MS+100);
  } else if (placement === 'interaction') {
   window.TaskFlowAdsV50?.setPromoReady?.(placement, false);
  }
