@@ -375,6 +375,10 @@ function visibleRect(el){
  const h=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(0,r.top));
  return w*h>=r.width*r.height*.5;
 }
+function adMediaPlaying(media){
+ return !!media&&(media.tagName==='IMG'?media.complete&&media.naturalWidth>0:
+  media.tagName==='VIDEO'&&!media.paused&&!media.ended&&media.readyState>=2&&media.currentTime>0);
+}
 function recordVisibleAd(ad,slot,element){
  if(!ad||!visibleRect(element))return;
  const token=ad.selectionToken||(bannerStatus.get(slot)?.selectionToken||'');
@@ -386,7 +390,7 @@ function recordVisibleAd(ad,slot,element){
   if(!pendingViewChecks.has(key))return;
   const displayed=slot==='entry'||slot==='interaction'?activeVerticalAds[slot]:bannerStatus.get(slot);
   const matching=displayed&&displayed.id===ad.id&&displayed.selectionToken===token;
-  if(!matching||!visibleRect(element)){
+  if(!matching||!visibleRect(element)||((slot==='entry'||slot==='interaction')&&!adMediaPlaying(element.querySelector('img,video')))){
    pendingViewChecks.delete(key);return;
   }
   // Discontinuities (background tabs / stalled animations) restart the full second.
@@ -416,7 +420,7 @@ function bindAnalyticsTracking(){
   if(!['entry','interaction'].includes(slot))return;
   const root=document.getElementById(slot==='entry'?'tf56EntryStage':'tf57TouchStage');
   const ad=activeVerticalAds[slot];
-  if(ad&&root){const media=root.querySelector('img,video');if(media&&(media.tagName==='IMG'?media.complete&&media.naturalWidth>0:media.readyState>=1))recordVisibleAd(ad,slot,root)}
+  if(ad&&root){const media=root.querySelector('img,video');if(adMediaPlaying(media))recordVisibleAd(ad,slot,root)}
  });
  document.addEventListener('click',e=>{
   const target=e.target?.closest?.('a');
@@ -438,7 +442,7 @@ function bindAnalyticsTracking(){
   if(ad&&target.href===trackedDestination(ad)){
    const stage=document.getElementById(placement==='entry'?'tf56EntryStage':'tf57TouchStage');
    const media=stage?.querySelector('img,video');
-   if(media&&(media.tagName==='IMG'?media.complete&&media.naturalWidth>0:media.readyState>=1))recordVisibleAd(ad,placement,stage);
+   if(adMediaPlaying(media))recordVisibleAd(ad,placement,stage);
    recordAdEvent('click',ad,placement);
   }
  },true);
@@ -629,7 +633,7 @@ function apply() {
    api.setCreative(null);
    if (api.isSponsored?.()) api.close(true);
   }
-  if (!adsPermitted()) api.close(true);
+  if (!adsPermitted()) {api.setCreative(null);api.close(true);activeVerticalAds[placement]=null;continue;}
   if (api.isRunning() || api.hasShown?.()) continue;
   const ad = selectedCreatives(placement, placement, verticalFailures)[0];
   if (ad && activeVerticalAds[placement]?.selectionToken === ad.selectionToken) continue;

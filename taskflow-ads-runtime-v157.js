@@ -509,6 +509,9 @@ const HOLD_MS = 10000;
 const VIDEO_MAX_SECONDS = 180;
 const VIDEO_TOLERANCE = .05;
 const REQUIRED_TAPS = 10;
+const VIDEO_BUFFER_SECONDS = 12;
+const VIDEO_PREPARE_MS = 26000;
+const VIDEO_STALL_MS = 8000;
 const COUNT_KEY = 'taskflow_interaction_ad_count_v160';
 
 function adUrl(value, destination = false) {
@@ -545,10 +548,21 @@ function disposeMedia(node) {
   }
 }
 
-function loadMedia(creative) {
+// Validate the original creative and reserve playable content, not just a first frame.
+function videoBufferReady(node) {
+  if (!exactVideo(node) || node.readyState < 3) return false;
+  const need = Math.min(node.duration, VIDEO_BUFFER_SECONDS);
+  try {
+    for (let i=0;i<node.buffered.length;i++) {
+      if (node.buffered.start(i) <= .10 && node.buffered.end(i) >= need - VIDEO_TOLERANCE) return true;
+    }
+  } catch (_) {}
+  return false;
+}
+function loadMedia(creative, signal) {
   const video = creative.type === 'video';
   const node = video ? document.createElement('video') : new Image();
-  const readyEvent = video ? 'loadeddata' : 'load';
+  const readyEvents = video ? ['loadedmetadata','loadeddata','progress','canplay','canplaythrough','suspend'] : ['load'];
   if (video) {
     const v = node;
     v.playsInline = true;
@@ -567,18 +581,23 @@ function loadMedia(creative) {
     node.draggable = false;
   }
   return new Promise(resolve => {
-    let finished = false;
-    const timeout = setTimeout(failed, 16000);
+    let finished = false, decoding = false;
+    const timeout = setTimeout(failed, video ? VIDEO_PREPARE_MS : 16000);
+    const poll = video ? setInterval(ready, 250) : 0;
     function finish(valid) {
       if (finished) return;
       finished = true;
       clearTimeout(timeout);
-      node.removeEventListener(readyEvent, ready);
+      clearInterval(poll);
+      for(const event of readyEvents) node.removeEventListener(event, ready);
       node.removeEventListener('error', failed);
+      signal?.removeEventListener('abort', failed);
       if (!valid) disposeMedia(node);
       resolve(valid ? node : null);
     }
     async function ready() {
+      if(finished || decoding) return;
+      if(video && node.readyState < 1) return;
       const width = video ? node.videoWidth : node.naturalWidth;
       const height = video ? node.videoHeight : node.naturalHeight;
       if (!(video ? exactVideo(node) : exactImage(node)) ||
@@ -587,18 +606,21 @@ function loadMedia(creative) {
         finish(false);
         return;
       }
+      if(video && !videoBufferReady(node)) return;
+      decoding = true;
       try {
         if (!video && typeof node.decode === 'function') await node.decode();
         finish(true);
-      } catch (_) {
-        finish(false);
-      }
+      } catch (_) { finish(false); }
     }
     function failed() { finish(false); }
-    node.addEventListener(readyEvent, ready);
+    if(signal?.aborted){finish(false);return;}
+    signal?.addEventListener('abort', failed, {once:true});
+    for(const event of readyEvents) node.addEventListener(event, ready);
     node.addEventListener('error', failed);
     node.src = creative.src;
-    if (!video && node.complete) queueMicrotask(ready);
+    if(video) node.load();
+    else if(node.complete) queueMicrotask(ready);
   });
 }
 
@@ -609,7 +631,7 @@ function releaseAdAudio(video) {
 }
 
 function playAdVideo(video, creative) {
-  if (creative.sound && window.TaskFlowAdAudioV57?.acquire?.()) {
+  if (creative.sound && video.dataset.tfAdSoundHeld !== '1' && window.TaskFlowAdAudioV57?.acquire?.()) {
     video.muted = false;
     video.dataset.tfAdSoundHeld = '1';
     video.addEventListener('ended', () => releaseAdAudio(video), {once: true});
@@ -647,6 +669,20 @@ function createVerticalAd({placement, id, part}) {
   let showingPromo = false;
   let previousOverflow = '';
   let previousFocus = null;
+  let prepared = null, playingCreative = null, lastVideoTime = 0, stalledFor = 0;
+
+  function discardPrepared(){
+    if(!prepared)return;
+    const job=prepared;prepared=null;job.controller.abort();
+    void job.promise.then(disposeMedia);
+  }
+  function prepareVideo(selected){
+    if(prepared?.selected===selected)return prepared;
+    discardPrepared();
+    const controller=new AbortController();
+    prepared={selected,controller,promise:loadMedia(selected,controller.signal)};
+    return prepared;
+  }
 
   function build() {
     if (root) return;
@@ -706,16 +742,36 @@ function createVerticalAd({placement, id, part}) {
     clearTimeout(timer);
     if (!media) return;
     const now = performance.now();
-    const visible = !document.hidden && !document.documentElement.classList.contains('tf-paypal-noads-checking');
-    if (clockActive) elapsed += Math.max(0, now - lastTick);
+    const visible = !document.hidden && !permissionsOpen() && !document.documentElement.classList.contains('tf-paypal-noads-checking');
+    const video = media instanceof HTMLVideoElement;
+    const delta = clockActive ? Math.max(0, Math.min(500, now - lastTick)) : 0;
+    const current = video ? media.currentTime : 0;
+    const advanced = video ? Math.max(0,(current-lastVideoTime)*1000) : delta;
+    if (visible && clockActive) {
+      if(video){
+        const played = Math.min(delta,advanced);
+        elapsed += played;
+        stalledFor = played > 0 ? 0 : stalledFor + delta;
+        // A valid 9.95s creative is accepted by the existing duration tolerance.
+        if(media.ended && elapsed >= HOLD_MS - 100) elapsed = HOLD_MS;
+      }else elapsed += delta;
+    }
+    const playing = !video || (!media.paused && !media.ended && media.readyState >= 2 && advanced > 0);
+    if(!visible || !playing) reportedVisible=false;
+    if(video && visible && elapsed < HOLD_MS && stalledFor >= VIDEO_STALL_MS){
+      const selected=playingCreative;
+      if(selected)document.dispatchEvent(new CustomEvent('taskflow:ad-media-rejected',{detail:{placement,src:selected.src}}));
+      close(true);return;
+    }
     clockActive = visible;
     lastTick = now;
-    if (visible && !showingPromo && !reportedVisible) {
+    lastVideoTime = current;
+    if (visible && playing && !showingPromo && !reportedVisible) {
       reportedVisible = true;
       document.dispatchEvent(new CustomEvent('taskflow:ads-media-visible', {detail: {placement}}));
     }
     updateClock();
-    if (elapsed < HOLD_MS && !document.hidden) timer = setTimeout(advanceClock, Math.min(120, HOLD_MS - elapsed));
+    if (elapsed < HOLD_MS && !document.hidden) timer = setTimeout(advanceClock, 120);
   }
 
   function fitMedia() {
@@ -739,6 +795,9 @@ function createVerticalAd({placement, id, part}) {
     root.classList.toggle('tf159-ad-promo', showingPromo);
     stage.replaceChildren(link || node);
     media = node;
+    playingCreative = selected;
+    lastVideoTime = node instanceof HTMLVideoElement ? node.currentTime : 0;
+    stalledFor = 0;
     stage.style.removeProperty('--tf-ad-native-width');
     fitMedia();
     previousFocus = document.activeElement;
@@ -772,7 +831,12 @@ function createVerticalAd({placement, id, part}) {
         showMedia(promoLink(placement), {promo: true, ctaLabel: 'Crear campaña'});
         return true;
       }
-      const node = await loadMedia(selected);
+      let node;
+      if(selected.type==='video'){
+        const job=prepareVideo(selected);
+        node=await job.promise;
+        if(prepared===job)prepared=null;
+      }else node=await loadMedia(selected);
       if (creative !== selected || !canStart()) {
         disposeMedia(node);
         return false;
@@ -782,6 +846,11 @@ function createVerticalAd({placement, id, part}) {
         document.dispatchEvent(new CustomEvent('taskflow:ad-media-rejected', {
           detail: {placement, src: selected.src},
         }));
+        return false;
+      }
+      if(selected.type==='video'&&!videoBufferReady(node)){
+        disposeMedia(node);creative=null;
+        document.dispatchEvent(new CustomEvent('taskflow:ad-media-rejected',{detail:{placement,src:selected.src}}));
         return false;
       }
       showMedia(node, selected);
@@ -795,6 +864,7 @@ function createVerticalAd({placement, id, part}) {
     if (!media || (button.disabled && force !== true)) return false;
     const node = media;
     media = null;
+    playingCreative = null;
     clearTimeout(timer);
     clockActive = false;
     disposeMedia(node);
@@ -813,16 +883,28 @@ function createVerticalAd({placement, id, part}) {
   function setCreative(input) {
     const type = String(input?.type || '').toLowerCase();
     const src = adUrl(input?.src);
-    creative = ['image', 'gif', 'video'].includes(type) && src ? {
+    const next = ['image', 'gif', 'video'].includes(type) && src ? {
       type, src, destination: adUrl(input.destination, true),
       mediaWidth: Number(input.mediaWidth) || 0, mediaHeight: Number(input.mediaHeight) || 0,
       ctaLabel: String(input.ctaLabel || 'Conocer más').slice(0, 42), sound: type === 'video' && input.sound === true,
       adCode: /^[0-9]{6}$/.test(String(input.adCode||'')) ? String(input.adCode) : '',
     } : null;
+    if(JSON.stringify(next)!==JSON.stringify(creative)){
+      discardPrepared();creative=next;
+    }
+    // Warm only the entry creative; the interaction placement loads when armed.
+    if(placement==='entry'&&creative?.type==='video'&&!media&&!starting&&!document.hidden&&promosEnabled&&canShowAds()&&!navigator.connection?.saveData)prepareVideo(creative);
     return Boolean(creative);
   }
 
-  document.addEventListener('visibilitychange', advanceClock);
+  document.addEventListener('visibilitychange', ()=>{
+    clockActive=false;
+    if(media instanceof HTMLVideoElement){
+      if(document.hidden){media.pause();releaseAdAudio(media);}
+      else if(!media.ended&&playingCreative)playAdVideo(media,playingCreative);
+    }
+    advanceClock();
+  });
   window.addEventListener('resize', fitMedia, {passive: true});
   return {
     start, close, setCreative, isRunning: () => starting || Boolean(media),
