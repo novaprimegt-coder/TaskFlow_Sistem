@@ -510,7 +510,7 @@ const VIDEO_MAX_SECONDS = 180;
 const VIDEO_TOLERANCE = .05;
 const REQUIRED_TAPS = 10;
 const VIDEO_STALL_MS = 8000;
-const ENTRY_AD_GRACE_MS = 8000;
+const ENTRY_AD_GRACE_MS = 0;
 const COUNT_KEY = 'taskflow_interaction_ad_count_v160';
 
 function adUrl(value, destination = false) {
@@ -1035,9 +1035,26 @@ function createVerticalAd({placement, id, part}) {
       }
       const pending=preparedMedia||prepareAdMedia(selected);
       preparedMedia=pending;
-      // A selected sponsored creative has priority. Its own bounded
-      // preparation deadline handles genuinely unavailable media. No promo
-      // is inserted merely because the eight-second inventory grace elapsed.
+      // Si el creativo pagado está listo, tiene prioridad. Si todavía se
+      // está descargando, mostrar la promoción local existente sin contabilizarla.
+      if(placement==='entry'&&!entryShown&&allowPromo()){
+        let ready=false;
+        void pending.promise.then(()=>{ready=true},()=>{ready=true});
+        await Promise.resolve();
+        if(creative!==selected||!canStart())return false;
+        if(!ready){
+          showMedia(promoLink(placement),{promo:true,ctaLabel:'Crear campaña'});
+          void pending.promise.then(node=>{
+            if(preparedMedia!==pending||creative!==selected)return;
+            if(!node){
+              preparedMedia=null;creative=null;
+              document.dispatchEvent(new CustomEvent('taskflow:ad-media-rejected',{detail:{placement,src:selected.src}}));
+            }else if(media&&showingPromo&&!starting&&canShowAds()&&!document.hidden)close(true);
+            else if(!media)scheduleVerticalAds();
+          });
+          return true;
+        }
+      }
       const node=await pending.promise;
       if(preparedMedia===pending)preparedMedia=null;
       if (creative !== selected || !canStart()) {
@@ -1139,7 +1156,8 @@ const adSpec = {
 let entryShown = false, entrySponsoredShown = false;
 let entryFallbackAt = Date.now()+ENTRY_AD_GRACE_MS, entryFallbackTimer = 0;
 let entryInventoryPending=false;
-const entryFallbackDue = () => !entryShown && !entryInventoryPending && Date.now() >= entryFallbackAt;
+// La promoción local cubre la espera; la selección comercial sigue autorizada por el servidor.
+const entryFallbackDue = () => !entryShown && Date.now() >= entryFallbackAt;
 function setEntryInventoryPending(value){
   entryInventoryPending=Boolean(value);
   if(!entryInventoryPending)scheduleVerticalAds();

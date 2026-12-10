@@ -185,9 +185,10 @@ test("prioridad del anuncio patrocinado durante la espera y promoción interna",
  const ctx={Date,ENTRY_AD_GRACE_MS:0,entryShown:false,window:{TaskFlowAdsV50:{}},scheduleVerticalAds:()=>scheduled++};
  runInNewContext(src.slice(start,end)+"\nthis.due=entryFallbackDue;",ctx);
  assert.equal(ctx.due(),true);
- ctx.setEntryInventoryPending(true);assert.equal(ctx.due(),false);
+ ctx.setEntryInventoryPending(true);assert.equal(ctx.due(),true);
  ctx.setEntryInventoryPending(false);assert.equal(ctx.due(),true);assert.equal(scheduled,1);
  assert.match(src,/const node=await pending.promise/);
+ assert.match(src,/const ENTRY_AD_GRACE_MS = 0;/);
  assert.doesNotMatch(src,/waitForEntryCreative/);
  assert.match(src,/node&&media&&showingPromo&&!starting&&canShowAds\(\)&&!document.hidden\)close\(true\)/);
  assert.match(src,/detail:\{promo:wasPromo\}/);
