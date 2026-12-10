@@ -1,0 +1,24 @@
+name: TaskFlow → ADS real Firebase client synchronization
+on:
+  push:
+    branches:
+      - qa/registered-users-client-e2e-20261209
+    paths:
+      - 'tests/taskflow-registered-sync-live-client.mjs'
+      - '.github/workflows/taskflow-registered-sync-live-client.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: taskflow-registry-live-synthetic
+  cancel-in-progress: false
+jobs:
+  client-to-backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/taskflow-registered-sync-live-client.mjs
