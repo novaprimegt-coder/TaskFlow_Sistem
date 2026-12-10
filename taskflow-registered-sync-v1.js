@@ -34,7 +34,12 @@ async function sync(force=false){
  }catch(_){
   if(current()===uid)schedule();
   return false;
- }finally{pending=false}
+ }finally{
+  pending=false;
+  // Si alguien cambia de cuenta durante una petición, sincronizar la nueva
+  // sesión inmediatamente; no esperar hasta el siguiente ciclo periódico.
+  if(current()&&current()!==uid){lastSuccess=0;setTimeout(()=>void sync(true),0)}
+ }
 }
 function schedule(){
  if(retryTimer!==null||!current())return;
