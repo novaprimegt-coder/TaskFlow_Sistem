@@ -651,16 +651,21 @@ function createAdVideo() {
   return v;
 }
 const RENDITION_ROOT='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-rendition-v1215';
+const RENDITION_HQ_ROOT='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-rendition-v1216';
+function preferHighAdQuality(connection){
+  return !!connection && connection.saveData!==true && !['slow-2g','2g','3g'].includes(connection.effectiveType) && Number.isFinite(connection.downlink) && connection.downlink>=5;
+}
 const renditionId=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{3,128}$/.test(value);
-async function resolveAdVideoRendition(creative){
+async function resolveAdVideoRendition(creative,highQuality=false){
   if(!renditionId(creative.campaignId)||!renditionId(creative.creativeId)||!Number.isFinite(creative.duration)||creative.duration<9.95||typeof fetch!=='function')return null;
   const suffix='/'+encodeURIComponent(creative.campaignId)+'/'+encodeURIComponent(creative.creativeId);
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+  const root=highQuality?RENDITION_HQ_ROOT:RENDITION_ROOT;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),highQuality?2500:5000);
   try{
-    const response=await fetch(RENDITION_ROOT+'/manifest'+suffix,{signal:controller.signal,mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+    const response=await fetch(root+'/manifest'+suffix,{signal:controller.signal,mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
     if(!response.ok)return null;
     const row=await response.json();
-    if(row.source!==creative.src||row.url!==RENDITION_ROOT+'/media'+suffix||row.width!==1080||row.height!==1920||!Number.isFinite(row.duration)||Math.abs(row.duration-creative.duration)>.25||!Number.isSafeInteger(row.bytes)||row.bytes<1||row.bytes>8*1024*1024)return null;
+    if(row.source!==creative.src||row.url!==root+'/media'+suffix||row.width!==1080||row.height!==1920||!Number.isFinite(row.duration)||Math.abs(row.duration-creative.duration)>.25||!Number.isSafeInteger(row.bytes)||row.bytes<1||row.bytes>(highQuality?12:8)*1024*1024)return null;
     return {...creative,src:row.url,mediaWidth:row.width,mediaHeight:row.height};
   }catch(_){return null}finally{clearTimeout(timer)}
 }
@@ -668,7 +673,19 @@ function prepareAdVideo(creative){
   if(!renditionId(creative.campaignId)||!renditionId(creative.creativeId)||!Number.isFinite(creative.duration))return prepareAdVideoSource(creative);
   let cancelled=false,active=null;
   const promise=(async()=>{
-    const variant=await resolveAdVideoRendition(creative);
+    const high=preferHighAdQuality(navigator.connection||navigator.mozConnection||navigator.webkitConnection);
+    // Resolve both profiles concurrently on strong connections. Weak/unknown
+    // connections keep the proven light path; no forced heavier transfer.
+    const lightPromise=resolveAdVideoRendition(creative);
+    const hq=high?await resolveAdVideoRendition(creative,true):null;
+    if(cancelled)return null;
+    if(hq){
+      active=prepareAdVideoSource(hq,true,6000);
+      const node=await active.promise;
+      if(cancelled)return null;
+      if(node)return node;
+    }
+    const variant=await lightPromise;
     if(cancelled)return null;
     if(variant){
       active=prepareAdVideoSource(variant,true);
@@ -682,7 +699,7 @@ function prepareAdVideo(creative){
   })();
   return {promise,cancel(){cancelled=true;active?.cancel()}};
 }
-function prepareAdVideoSource(creative,progressive=false) {
+function prepareAdVideoSource(creative,progressive=false,qualityDeadline=0) {
   const node=createAdVideo();
   let done=false,accepted=false,interval=0,timeout=0,resolve,local=false;
   const events=['loadedmetadata','loadeddata','progress','canplay','canplaythrough','durationchange'];
@@ -716,7 +733,7 @@ function prepareAdVideoSource(creative,progressive=false) {
     const blob=progressive?null:await fetchCompleteAdFile(creative.src,'video');
     if(done)return;
     local=Boolean(blob);
-    timeout=setTimeout(failed,local?12000:progressive?20000:VIDEO_PRELOAD_LIMIT_MS);
+    timeout=setTimeout(failed,local?12000:progressive?(qualityDeadline||20000):VIDEO_PRELOAD_LIMIT_MS);
     setLocalAdSource(node,blob,creative.src);node.load();check();
   })().catch(failed);
   return {promise,cancel(){if(!done)finish(false);else if(accepted){accepted=false;disposeMedia(node)}}};
@@ -731,7 +748,7 @@ function prepareAdImage(creative,{banner=false}={}){
   function finish(valid){
     if(finished)return;finished=true;accepted=valid;clearTimeout(timeout);
     node.removeEventListener('load',ready);node.removeEventListener('error',failed);
-    if(!valid)disposeMedia(node);else releaseAdObjectURL(node);
+    if(!valid)disposeMedia(node);else if(banner)releaseAdObjectURL(node);
     resolve(valid?node:null);
   }
   async function ready(){
