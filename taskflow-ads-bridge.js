@@ -508,35 +508,12 @@ function validBannerPixels(img){
  const w=img.naturalWidth,h=img.naturalHeight;
  return (w===1200&&h===180)||(w===2400&&h===360);
 }
-function testedBanner(ad){
- return new Promise(resolve=>{
-  if(!ad||!ad.src){resolve(null);return}
-  const img=new Image();let finished=false,decoding=false;
-  const timeout=setTimeout(()=>done(null),IMAGE_TIMEOUT_MS);
-  function done(result){
-   if(finished)return;
-   finished=true;clearTimeout(timeout);img.onload=null;img.onerror=null;
-   if(!result)bannerFailures.set(ad.src,Date.now()+BANNER_RETRY_MS);
-   else bannerFailures.delete(ad.src);
-   resolve(result);
-  }
-  img.alt='';img.loading='eager';img.decoding='async';img.referrerPolicy='no-referrer';
-  img.draggable=false;img.style.objectFit='contain';img.style.imageRendering='auto';
-  try{img.fetchPriority='high'}catch(_){}
-  const verify=async()=>{
-   if(finished||decoding)return;
-   if(!validBannerPixels(img)||img.naturalWidth!==ad.mediaWidth||img.naturalHeight!==ad.mediaHeight){done(null);return}
-   decoding=true;
-   try{
-    if(typeof img.decode==='function')await img.decode();
-    done(img);
-   }catch(_){done(null)}
-  };
-  img.onload=verify;
-  img.onerror=()=>done(null);
-  img.src=ad.src;
-  if(img.complete)queueMicrotask(verify);
- });
+async function testedBanner(ad){
+ if(!ad||!ad.src)return null;
+ const img=await window.TaskFlowAdsV50.prepareBanner(ad);
+ if(!img)bannerFailures.set(ad.src,Date.now()+BANNER_RETRY_MS);
+ else bannerFailures.delete(ad.src);
+ return img;
 }
 function bannerNode(ad,img){
  if(!img)return null;
@@ -692,7 +669,11 @@ function finishVertical(placement, rejectedSrc) {
 }
 
 for (const placement of VERTICAL_PLACEMENTS) {
- document.addEventListener('taskflow:' + placement + '-ad-complete', () => finishVertical(placement));
+ document.addEventListener('taskflow:' + placement + '-ad-complete', event => {
+  // A local entry promo is not the selected paid creative: keep its token.
+  if(placement==='entry' && event.detail?.promo && activeVerticalAds.entry){applyWhenReady();return;}
+  finishVertical(placement);
+ });
 }
 document.addEventListener('taskflow:entry-ad-reentered', () => { void refreshRecommendations(); });
 document.addEventListener('taskflow:ad-media-rejected', event => {
@@ -951,7 +932,7 @@ document.addEventListener('taskflow:ads-profile-updated',()=>{
 });
 document.addEventListener('taskflow:noads-status-updated', e => {
  if (!adsPermitted()) { stopLiveCatalog(); apply(); }
- else { void connectLiveCatalog(); void refresh(); }
+ else { updateAudience(); void connectLiveCatalog(); void refresh(); void refreshRecommendations(); }
 });
 document.addEventListener('visibilitychange', () => {
  if (document.hidden) return;

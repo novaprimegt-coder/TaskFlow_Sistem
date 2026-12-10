@@ -12,35 +12,32 @@ class FakeVideo {
  setAttribute(){} removeAttribute(k){if(k==='src')this.src='';} load(){} pause(){this.paused=true;}
  addEventListener(k,f){this.events.set(k,f);} removeEventListener(k,f){if(this.events.get(k)===f)this.events.delete(k);} fire(k){this.events.get(k)?.();}
 }
+const creative={type:'video',src:'https://example.test/video.mp4',mediaWidth:1080,mediaHeight:1920};
 function harness(){
- let node,tick=0,seq=0;const timers=new Map();
- const context={HTMLVideoElement:FakeVideo,document:{createElement(){return node=new FakeVideo()}},Image:class{},releaseAdAudio(){},
- setTimeout(fn){const id=++seq;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),
- setInterval(fn){const id=++seq;timers.set(id,fn);return id;},clearInterval:id=>timers.delete(id),queueMicrotask,
- WIDTH:1080,HEIGHT:1920,HOLD_MS:10000,VIDEO_MAX_SECONDS:180,VIDEO_TOLERANCE:.05,VIDEO_BUFFER_SECONDS:12,VIDEO_PREPARE_MS:26000};
- runInNewContext(extract('function exactImage','function releaseAdAudio')+'\nthis.load=loadMedia;this.ready=videoBufferReady;',context);
+ let node,seq=0;const timers=new Map();
+ const context={HTMLVideoElement:FakeVideo,document:{createElement(){return node=new FakeVideo()}},Image:class{},releaseAdAudio(){},navigator:{connection:{effectiveType:'4g'}},fetchCompleteAdFile:async()=>null,setLocalAdSource:(node,blob,src)=>{node.src=src},releaseAdObjectURL(){},setTimeout(fn){const id=++seq;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),setInterval(fn){const id=++seq;timers.set(id,fn);return id;},clearInterval:id=>timers.delete(id),WIDTH:1080,HEIGHT:1920,HOLD_MS:10000,VIDEO_MAX_SECONDS:180,VIDEO_TOLERANCE:.05};
+ runInNewContext(extract('function exactImage','// Download complete public media once')+extract('const VIDEO_PRELOAD_LIMIT_MS','function prepareAdImage')+'\nthis.prepare=prepareAdVideo;',context);
  return {context,get node(){return node},timers};
 }
-const creative={type:'video',src:'https://example.test/video.mp4',mediaWidth:1080,mediaHeight:1920};
-test('primer fotograma no abre anuncio; exige reserva continua y decodificación',async()=>{
- const h=harness();let resolved=false;const p=h.context.load(creative).then(n=>{resolved=true;return n});
+test('primer fotograma no abre anuncio; exige reserva continua',async()=>{
+ const h=harness();let resolved=false;const job=h.context.prepare(creative);const p=job.promise.then(n=>{resolved=true;return n});await Promise.resolve();
  const n=h.node;n.readyState=2;n.ranges=[[0,1]];n.fire('loadeddata');await Promise.resolve();assert.equal(resolved,false);
  n.readyState=4;n.ranges=[[0,4],[8,20]];n.fire('progress');await Promise.resolve();assert.equal(resolved,false);
  n.ranges=[[0,12]];n.fire('progress');assert.equal(await p,n);assert.equal(h.timers.size,0);assert.equal(n.preload,'auto');
 });
 test('video de diez segundos usa duración real y conserva HD autorizado',async()=>{
- const h=harness(),p=h.context.load({...creative,mediaWidth:2160,mediaHeight:3840});
- const n=h.node;n.duration=9.98;n.videoWidth=2160;n.videoHeight=3840;n.readyState=3;n.ranges=[[0,9.98]];n.fire('canplay');assert.equal(await p,n);
+ const h=harness(),job=h.context.prepare({...creative,mediaWidth:2160,mediaHeight:3840});await Promise.resolve();
+ const n=h.node;n.duration=9.98;n.videoWidth=2160;n.videoHeight=3840;n.readyState=3;n.ranges=[[0,9.98]];n.fire('canplay');assert.equal(await job.promise,n);
 });
 test('error, cancelación y contenido incompleto liberan el reproductor',async()=>{
  for(const mode of ['error','abort','timeout']){
-  const h=harness(),ctrl=new AbortController(),p=h.context.load(creative,ctrl.signal),n=h.node;
-  if(mode==='error')n.fire('error');else if(mode==='abort')ctrl.abort();else [...h.timers.values()][0]();
-  assert.equal(await p,null);assert.equal(n.src,'');assert.equal(h.timers.size,0);
+  const h=harness(),job=h.context.prepare(creative);await new Promise(resolve=>setImmediate(resolve));const n=h.node;
+  if(mode==='error')n.fire('error');else if(mode==='abort')job.cancel();else {assert.equal(h.timers.size,2);[...h.timers.values()].at(-1)();}
+  assert.equal(await job.promise,null);assert.equal(n.src,'');assert.equal(h.timers.size,0);
  }
 });
 test('formato o dimensiones ajenas se rechazan',async()=>{
- const h=harness(),p=h.context.load(creative),n=h.node;n.videoWidth=720;n.readyState=3;n.ranges=[[0,30]];n.fire('loadedmetadata');assert.equal(await p,null);
+ const h=harness(),job=h.context.prepare(creative);await new Promise(resolve=>setImmediate(resolve));const n=h.node;n.videoWidth=720;n.readyState=3;n.ranges=[[0,30]];n.fire('loadedmetadata');assert.equal(await job.promise,null);
 });
 test('contador solo avanza con video real; bloqueo prolongado libera interfaz',()=>{
  const v=new FakeVideo();v.readyState=4;v.paused=false;
