@@ -1,7 +1,7 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.57.0';
 import {createRemoteJWKSet,jwtVerify} from 'npm:jose@6.1.0';
 import {createDriveStorage} from './drive-client.mjs';
-const ENABLE_INGEST=true, INGEST_END=Date.parse('2026-12-11T02:00:00Z');
+const ENABLE_INGEST=false, INGEST_END=Date.parse('2026-12-11T02:00:00Z');
 const ROOT='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-rendition-v1216';
 const TABLE='taskflow_ads_video_renditions_hq_v1216', ID=/^[A-Za-z0-9_-]{3,128}$/, MAX=12*1024*1024;
 const CAMPAIGN='cmp_mxi10mj2_tjzfdie',ALLOWED=new Set(['ad_mxi10mja_8ues5fv','ad_mxi15hgr_yzo1hnv']);
