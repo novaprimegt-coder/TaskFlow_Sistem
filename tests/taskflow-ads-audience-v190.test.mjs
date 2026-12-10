@@ -181,7 +181,8 @@ test("anuncio de ingreso: espera acotada y promoción local sin consumir campañ
  const src=read("taskflow-ads-runtime-v157.js"), bridge=read("taskflow-ads-bridge.js");
  const a=src.indexOf("function waitForEntryCreative("),b=src.indexOf("let showTimer",a);
  let timeout,cleared=0;
- const ctx={ENTRY_AD_GRACE_MS:8000,setTimeout:(fn,ms)=>{assert.equal(ms,8000);timeout=fn;return 1},clearTimeout:()=>cleared++};
+ const grace=Number(src.match(/const ENTRY_AD_GRACE_MS = (\d+);/)[1]);assert.equal(grace,1200);
+ const ctx={ENTRY_AD_GRACE_MS:grace,setTimeout:(fn,ms)=>{assert.equal(ms,grace);timeout=fn;return 1},clearTimeout:()=>cleared++};
  runInNewContext(src.slice(a,b),ctx);
  const node={ready:true};
  assert.equal((await ctx.waitForEntryCreative(Promise.resolve(node))).node,node);
@@ -247,4 +248,9 @@ test('banner no queda vacío durante precarga ni tras error de un creativo aprob
  const ctx={bannerBusy:new Set(),bannerStatus:new Map(),recommendations:new Map([['slot',selected]]),document:{getElementById:()=>element},audienceIsCurrent:()=>true,catalog:[ad],adEligible:()=>true,bannerCandidates:()=>[ad],canShowPromo:()=>true,validBannerPixels:()=>true,testedBanner:()=>fail?Promise.reject(Error('media')):new Promise(r=>resolve=r),window:{TaskFlowAdsV50:{render:(...x)=>{calls.push(x);return true}}},bannerNode:(_,img)=>img,recordVisibleAd(){},console:{warn(){}},queueBanner(){}};
  runInNewContext(src.slice(a,b),ctx);const job=ctx.displayBanner('slot');assert.deepEqual(calls[0],['slot',null,true]);resolve({complete:true});await job;assert.equal(calls[1][1].complete,true);
  ctx.bannerStatus.clear();fail=true;calls.length=0;await ctx.displayBanner('slot');assert.equal(calls.length,2);assert.deepEqual(calls[1],['slot',null,true]);
+});
+
+test('precarga adaptativa preserva descarga completa en red débil sin retrasar reserva local',()=>{
+ const src=read('taskflow-ads-runtime-v157.js'),a=src.indexOf('const AD_PRELOAD_GRACE_MS'),b=src.indexOf('const VIDEO_RECOVERY_LIMIT_MS',a);
+ const ctx={navigator:{connection:{effectiveType:'4g',downlink:10}}};runInNewContext(src.slice(a,b),ctx);assert.equal(ctx.adPreloadBudget(),2500);ctx.navigator.connection={effectiveType:'3g',downlink:1};assert.equal(ctx.adPreloadBudget(),12000);assert.match(src,/const ENTRY_AD_GRACE_MS = 1200;/);
 });

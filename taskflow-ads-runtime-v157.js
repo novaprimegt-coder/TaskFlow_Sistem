@@ -510,7 +510,7 @@ const VIDEO_MAX_SECONDS = 180;
 const VIDEO_TOLERANCE = .05;
 const REQUIRED_TAPS = 10;
 const VIDEO_STALL_MS = 8000;
-const ENTRY_AD_GRACE_MS = 8000;
+const ENTRY_AD_GRACE_MS = 1200;
 const COUNT_KEY = 'taskflow_interaction_ad_count_v160';
 
 function adUrl(value, destination = false) {
@@ -619,6 +619,12 @@ function releaseAdObjectURL(node){
 const VIDEO_PRELOAD_LIMIT_MS = 45000;
 const VIDEO_BUFFER_GRACE_MS = 1200;
 const AD_PRELOAD_GRACE_MS = 2500;
+// Red limitada: conservar descarga completa cuando sea posible; la promoción
+// local cubre la espera sin bloquear el inicio ni contabilizar una impresión.
+function adPreloadBudget(){
+  const c=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+  return c?.saveData||['slow-2g','2g','3g'].includes(c?.effectiveType)||(Number.isFinite(c?.downlink)&&c.downlink<1.5)?12000:AD_PRELOAD_GRACE_MS;
+}
 const VIDEO_RECOVERY_LIMIT_MS = 12000;
 function bufferedVideoSeconds(video) {
   const position = Number(video.currentTime) || 0;
@@ -682,7 +688,7 @@ function prepareAdVideo(creative) {
   node.addEventListener('error',failed);
   interval=setInterval(check,250);
   void (async()=>{
-    const blob=await fetchCompleteAdFile(creative.src,'video',AD_PRELOAD_GRACE_MS);
+    const blob=await fetchCompleteAdFile(creative.src,'video',adPreloadBudget());
     if(done)return;
     local=Boolean(blob);
     timeout=setTimeout(failed,local?12000:VIDEO_PRELOAD_LIMIT_MS);
@@ -714,7 +720,7 @@ function prepareAdImage(creative,{banner=false}={}){
   function failed(){finish(false)}
   node.addEventListener('load',ready);node.addEventListener('error',failed);
   void (async()=>{
-    const blob=await fetchCompleteAdFile(creative.src,creative.type,AD_PRELOAD_GRACE_MS);
+    const blob=await fetchCompleteAdFile(creative.src,creative.type,adPreloadBudget());
     if(finished)return;
     timeout=setTimeout(failed,blob?12000:30000);
     setLocalAdSource(node,blob,creative.src);

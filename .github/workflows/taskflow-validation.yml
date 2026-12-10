@@ -52,8 +52,8 @@ jobs:
           assert.ok(core.includes('function setupQuickActionButtons(){'),'Faltan acciones rápidas');
           assert.ok(loader.includes('tfShopHistorySafeV130126'),'Falta saneamiento no destructivo del historial');
           assert.ok(!loader.includes('Preparando el sistema')&&loader.includes('.boot.error'),'El cargador visual antiguo sigue disponible o falta recuperación');
-          assert.ok(root.includes('const SPLASH_MS=10000')&&root.includes('taskflow-loading-fhd-1080x1920.webp')&&exists('taskflow-loading-fhd-1080x1920.webp')&&root.includes('await keepSplashExactlyTenSeconds()'),'Falta pantalla colorida oficial de 10 segundos en inicio principal');
-          assert.ok(loader.includes('SPLASH_MS=10000')&&loader.includes('await waitForColorSplash()')&&loader.includes('taskflow-loading-reference.jpg'),'Falta pantalla colorida en cargador auxiliar');
+          assert.ok(root.includes('taskflow-loading-fhd-1080x1920.webp')&&exists('taskflow-loading-fhd-1080x1920.webp')&&!root.includes('SPLASH_MS')&&!root.includes('await loadingClock')&&root.includes('loadedParts++;showProgress()'),'El inicio debe usar progreso real sin demoras fijas');
+          assert.ok(!loader.includes('SPLASH_MS')&&loader.includes('finishColorSplash();document.open()')&&loader.includes('taskflow-loading-reference.jpg'),'Cargador auxiliar sin espera fija');
           assert.ok(exists('taskflow-v58-stability.js')&&/version:'3\.\d+\.\d+'/.test(bridge),'Falta módulo vigente y puente ADS actualizado');
           assert.ok(bridge.includes('function testedBanner(ad)')&&bridge.includes('async function displayBanner(slot)')&&bridge.includes('function validBannerPixels(img)'),'No se comprueba la carga real de banners');
           assert.ok(root.includes('t57/runtime-24.txt')&&root.includes('TF_T57'),'Falta el arranque vigente T57');
@@ -66,7 +66,8 @@ jobs:
           }
           const assets=JSON.parse(sw.match(/const APP_FILES=(\[[\s\S]*?\]);/)?.[1]||'[]');
           assert.ok(assets.length>40,'Lista offline incompleta');
-          assert.ok(assets.includes('taskflow-splash-particles-v156.js')&&root.includes('await loadingClock;\n await keepSplashExactlyTenSeconds()'),'La carga de 10 segundos debe empezar después de las partículas y conservarse sin conexión');
+          assert.ok(assets.includes('taskflow-splash-particles-v156.js')&&root.includes('void particleReady')&&root.includes('endSplash();\n document.open()'),'Las partículas no deben bloquear la carga');
+          assert.ok(sw.includes("if(exact&&url.searchParams.has('v')&&request.cache!=='reload')return exact;"),'Reutilizar solo fragmentos versionados de la generación vigente');
           const missing=assets.filter(p=>p!=='./'&&!exists(p.replace(/^\.\//,'')));
           assert.deepEqual(missing,[],'Recursos ausentes del modo offline');
           for(const asset of ['taskflow-loader-v102.html','taskflow-v130120-settings-rewards.css','taskflow-v130114-profile-reference.css','taskflow-ads-bridge.js','taskflow-ads-runtime-v157.js','taskflow-visual-v158.css','taskflow-icons-v158.js','taskflow-selects-v159.js','taskflow-v58-stability.js','payments/paypal/client.js']){
