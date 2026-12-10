@@ -16,14 +16,14 @@ const creative={type:'video',src:'https://example.test/video.mp4',mediaWidth:108
 function harness(){
  let node,seq=0;const timers=new Map();
  const context={HTMLVideoElement:FakeVideo,document:{createElement(){return node=new FakeVideo()}},Image:class{},releaseAdAudio(){},navigator:{connection:{effectiveType:'4g'}},fetchCompleteAdFile:async()=>null,setLocalAdSource:(node,blob,src)=>{node.src=src},releaseAdObjectURL(){},setTimeout(fn){const id=++seq;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),setInterval(fn){const id=++seq;timers.set(id,fn);return id;},clearInterval:id=>timers.delete(id),WIDTH:1080,HEIGHT:1920,HOLD_MS:10000,VIDEO_MAX_SECONDS:180,VIDEO_TOLERANCE:.05};
- runInNewContext(extract('function exactImage','// Download complete public media once')+extract('const VIDEO_PRELOAD_LIMIT_MS','function prepareAdImage')+'\nthis.prepare=prepareAdVideo;',context);
+ runInNewContext(extract('function exactImage','// Download complete public media once')+extract('const VIDEO_PRELOAD_LIMIT_MS','function prepareAdImage')+'\nthis.prepare=prepareAdVideo;this.progressive=prepareAdVideoSource;',context);
  return {context,get node(){return node},timers};
 }
 test('primer fotograma no abre anuncio; exige reserva continua',async()=>{
  const h=harness();let resolved=false;const job=h.context.prepare(creative);const p=job.promise.then(n=>{resolved=true;return n});await Promise.resolve();
  const n=h.node;n.readyState=2;n.ranges=[[0,1]];n.fire('loadeddata');await Promise.resolve();assert.equal(resolved,false);
- n.readyState=4;n.ranges=[[0,4],[8,20]];n.fire('progress');await Promise.resolve();assert.equal(resolved,false);
- n.ranges=[[0,12]];n.fire('progress');assert.equal(await p,n);assert.equal(h.timers.size,0);assert.equal(n.preload,'auto');
+ n.readyState=4;n.ranges=[[0,1],[8,20]];n.fire('progress');await Promise.resolve();assert.equal(resolved,false);
+ n.ranges=[[0,2.5]];n.fire('progress');assert.equal(await p,n);assert.equal(h.timers.size,0);assert.equal(n.preload,'auto');
 });
 test('video de diez segundos usa duración real y conserva HD autorizado',async()=>{
  const h=harness(),job=h.context.prepare({...creative,mediaWidth:2160,mediaHeight:3840});await Promise.resolve();
@@ -60,4 +60,12 @@ test('impresión requiere medio realmente listo y video iniciado',()=>{
  assert.equal(c.check({tagName:'VIDEO',paused:false,ended:false,readyState:3,currentTime:2}),true);
  assert.equal(c.check({tagName:'IMG',complete:true,naturalWidth:1080}),true);
  assert.ok(read('index.html').includes('video-buffer-v12-9'));
+});
+
+test('una copia ligera verificada puede iniciar con HAVE_ENOUGH_DATA sin esperar una reserva artificial',async()=>{
+ const h=harness(),job=h.context.progressive(creative,true);
+ await Promise.resolve();
+ const n=h.node;n.readyState=2;n.ranges=[[0,.1]];n.fire('loadeddata');
+ let resolved=false;job.promise.then(()=>{resolved=true});await Promise.resolve();assert.equal(resolved,false);
+ n.readyState=4;n.ranges=[[0,.8]];n.fire('canplaythrough');assert.equal(await job.promise,n);
 });

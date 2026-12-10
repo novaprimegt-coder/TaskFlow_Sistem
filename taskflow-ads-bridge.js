@@ -100,7 +100,7 @@ async function loadRecommendations() {
   .map(slot => ({placement: 'banner', slot}));
  for (const placement of VERTICAL_PLACEMENTS) {
   const api = verticalApi(placement);
-  if (!api?.hasShown?.() && !api?.isRunning?.()) slots.push({placement, slot: placement});
+  if (!api?.hasShown?.() && (!api?.isRunning?.() || (placement==='entry'&&api?.isPromo?.()))) slots.push({placement, slot: placement});
  }
  await Promise.all(slots.map(async ({placement, slot}) => {
   const candidates = catalog.filter(ad => ad.placement === placement && adEligible(ad));
@@ -489,7 +489,7 @@ function normalizeCampaign(c){
    if((placement==='entry'||placement==='interaction')&&!((width===1080&&height===1920)||(width===2160&&height===3840)))return null;
    if(type==='video'&&(!Number.isFinite(duration)||duration<9.95||duration>180.05))return null;
    const renderRevision=JSON.stringify([scopeRevision,placement,src,destination,type,width,height,duration,a.sound,c.objective]);
-   return {target,interestTopics,renderRevision,id:String(a.id||c.id).slice(0,140),campaignId:String(c.campaignId||c.id||'').slice(0,140),placement,type,src,destination,mediaWidth:width,mediaHeight:height,objective:c.objective||'awareness',ctaLabel:ctaForObjective(c),sound:type==='video'&&a.sound===true};
+   return {target,interestTopics,renderRevision,id:String(a.id||c.id).slice(0,140),campaignId:String(c.campaignId||c.id||'').slice(0,140),placement,type,src,destination,mediaWidth:width,mediaHeight:height,duration,objective:c.objective||'awareness',ctaLabel:ctaForObjective(c),sound:type==='video'&&a.sound===true};
  }).filter(Boolean)
 }
 const bannerFailures = new Map(), bannerStatus = new Map(), bannerBusy = new Set();
@@ -599,6 +599,7 @@ function enableUnfilledVerticalPromos(placement, creative) {
  const catalogChecked = lastRefresh > 0 || Boolean(lastError) || navigator.onLine === false;
  const eligible = catalog.some(ad => ad.placement === placement && adEligible(ad));
  const selectionChecked = !eligible || checkedSlots.has(placement) || !audienceIsCurrent();
+ if(placement==='entry')window.TaskFlowAdsV50.setEntryInventoryPending?.(eligible&&!selectionChecked);
  window.TaskFlowAdsV50.setPromoReady(placement,
   !creative && canShowPromo(placement, placement) && catalogChecked && selectionChecked);
 }
@@ -620,12 +621,13 @@ function apply() {
    if (api.isSponsored?.()) api.close(true);
   }
   if (!adsPermitted()) {api.setCreative(null);api.close(true);activeVerticalAds[placement]=null;continue;}
-  if (api.isRunning() || api.hasShown?.()) continue;
+  if ((api.isRunning() && !(placement==='entry'&&api.isPromo?.())) || api.hasShown?.()) continue;
   const ad = selectedCreatives(placement, placement, verticalFailures)[0];
   if (ad && activeVerticalAds[placement]?.selectionToken === ad.selectionToken) continue;
   const accepted = api.setCreative(ad ? {
    type: ad.type, src: ad.src, destination: trackedDestination(ad), ctaLabel: ad.ctaLabel, sound: ad.sound,
    mediaWidth: ad.mediaWidth, mediaHeight: ad.mediaHeight, adCode: ad.adCode,
+   campaignId: ad.campaignId, creativeId: ad.id, duration: ad.duration,
   } : null);
   activeVerticalAds[placement] = accepted ? ad : null;
   enableUnfilledVerticalPromos(placement, accepted);
@@ -668,7 +670,11 @@ function finishVertical(placement, rejectedSrc) {
  checkedSlots.delete(placement);
  if (rejectedSrc) {
   verticalFailures.set(rejectedSrc, Date.now() + BANNER_RETRY_MS);
+  window.TaskFlowAdsV50?.setEntryInventoryPending?.(false);
   window.TaskFlowAdsV50?.setPromoReady?.(placement, true);
+  // Reapply even if the public catalog has not changed and the server
+  // returned a valid recommendation during the local cooldown.
+  setTimeout(()=>{verticalFailures.delete(rejectedSrc);if(adsPermitted()){applyWhenReady();void refreshRecommendations()}},BANNER_RETRY_MS+100);
  } else if (placement === 'interaction') {
   window.TaskFlowAdsV50?.setPromoReady?.(placement, false);
  }

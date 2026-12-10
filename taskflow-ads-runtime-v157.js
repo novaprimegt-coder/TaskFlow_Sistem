@@ -631,7 +631,9 @@ function bufferedVideoSeconds(video) {
 function videoStartBuffer(video, connection) {
   const weak = connection?.saveData === true || ['slow-2g','2g','3g'].includes(connection?.effectiveType) ||
     (Number.isFinite(connection?.downlink) && connection.downlink < 1.5);
-  return Math.min(Math.max(0,video.duration-.1),weak?15:10);
+  // A progressive source must not be required to buffer tens of seconds
+  // before presenting its first frame. Keep a contiguous startup reserve.
+  return Math.min(Math.max(0,video.duration-.1),weak?3:2);
 }
 function videoBufferReady(video, seconds) {
   return video.readyState>=3 && bufferedVideoSeconds(video)+.15>=seconds;
@@ -648,7 +650,39 @@ function createAdVideo() {
   v.setAttribute('controlsList','nodownload noplaybackrate nofullscreen');
   return v;
 }
-function prepareAdVideo(creative) {
+const RENDITION_ROOT='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-rendition-v1215';
+const renditionId=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{3,128}$/.test(value);
+async function resolveAdVideoRendition(creative){
+  if(!renditionId(creative.campaignId)||!renditionId(creative.creativeId)||!Number.isFinite(creative.duration)||creative.duration<9.95||typeof fetch!=='function')return null;
+  const suffix='/'+encodeURIComponent(creative.campaignId)+'/'+encodeURIComponent(creative.creativeId);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000);
+  try{
+    const response=await fetch(RENDITION_ROOT+'/manifest'+suffix,{signal:controller.signal,mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
+    if(!response.ok)return null;
+    const row=await response.json();
+    if(row.source!==creative.src||row.url!==RENDITION_ROOT+'/media'+suffix||row.width!==1080||row.height!==1920||!Number.isFinite(row.duration)||Math.abs(row.duration-creative.duration)>.25||!Number.isSafeInteger(row.bytes)||row.bytes<1||row.bytes>8*1024*1024)return null;
+    return {...creative,src:row.url,mediaWidth:row.width,mediaHeight:row.height};
+  }catch(_){return null}finally{clearTimeout(timer)}
+}
+function prepareAdVideo(creative){
+  if(!renditionId(creative.campaignId)||!renditionId(creative.creativeId)||!Number.isFinite(creative.duration))return prepareAdVideoSource(creative);
+  let cancelled=false,active=null;
+  const promise=(async()=>{
+    const variant=await resolveAdVideoRendition(creative);
+    if(cancelled)return null;
+    if(variant){
+      active=prepareAdVideoSource(variant,true);
+      const node=await active.promise;
+      if(cancelled)return null;
+      if(node)return node;
+    }
+    if(cancelled)return null;
+    active=prepareAdVideoSource(creative);
+    return active.promise;
+  })();
+  return {promise,cancel(){cancelled=true;active?.cancel()}};
+}
+function prepareAdVideoSource(creative,progressive=false) {
   const node=createAdVideo();
   let done=false,accepted=false,interval=0,timeout=0,resolve,local=false;
   const events=['loadedmetadata','loadeddata','progress','canplay','canplaythrough','durationchange'];
@@ -667,17 +701,22 @@ function prepareAdVideo(creative) {
     if(!exactVideo(node)||(creative.mediaWidth&&node.videoWidth!==creative.mediaWidth)||
        (creative.mediaHeight&&node.videoHeight!==creative.mediaHeight)){finish(false);return}
     const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-    if(local?node.readyState>=3:videoBufferReady(node,videoStartBuffer(node,connection)))finish(true);
+    // Chrome may suspend preload while reporting HAVE_ENOUGH_DATA; do not
+    // deadlock on a synthetic seconds threshold for a verified small rendition.
+    const ready=local?node.readyState>=3:progressive?(node.readyState>=4||videoBufferReady(node,1)):videoBufferReady(node,videoStartBuffer(node,connection));
+    if(ready)finish(true);
   }
   function failed(){finish(false)}
   for(const event of events)node.addEventListener(event,check);
   node.addEventListener('error',failed);
   interval=setInterval(check,250);
   void (async()=>{
-    const blob=await fetchCompleteAdFile(creative.src,'video');
+    // The verified lightweight MP4 is fast-start encoded. Use native byte
+    // ranges immediately rather than waiting for its entire download.
+    const blob=progressive?null:await fetchCompleteAdFile(creative.src,'video');
     if(done)return;
     local=Boolean(blob);
-    timeout=setTimeout(failed,local?12000:VIDEO_PRELOAD_LIMIT_MS);
+    timeout=setTimeout(failed,local?12000:progressive?20000:VIDEO_PRELOAD_LIMIT_MS);
     setLocalAdSource(node,blob,creative.src);node.load();check();
   })().catch(failed);
   return {promise,cancel(){if(!done)finish(false);else if(accepted){accepted=false;disposeMedia(node)}}};
@@ -979,16 +1018,10 @@ function createVerticalAd({placement, id, part}) {
       }
       const pending=preparedMedia||prepareAdMedia(selected);
       preparedMedia=pending;
-      // Keep the selected creative preparing while the existing local ad fills
-      // a slow first entry. A local promo never consumes a paid selection.
-      const result = placement==='entry' && !entryShown && promosEnabled
-        ? await waitForEntryCreative(pending.promise) : {node:await pending.promise};
-      if(result.timedOut){
-        if(creative!==selected || !canStart())return false;
-        showMedia(promoLink(placement), {promo:true,ctaLabel:'Crear campaña'});
-        return true;
-      }
-      const node=result.node;
+      // A selected sponsored creative has priority. Its own bounded
+      // preparation deadline handles genuinely unavailable media. No promo
+      // is inserted merely because the eight-second inventory grace elapsed.
+      const node=await pending.promise;
       if(preparedMedia===pending)preparedMedia=null;
       if (creative !== selected || !canStart()) {
         disposeMedia(node);
@@ -1037,13 +1070,26 @@ function createVerticalAd({placement, id, part}) {
     const next = ['image', 'gif', 'video'].includes(type) && src ? {
       type, src, destination: adUrl(input.destination, true),
       mediaWidth: Number(input.mediaWidth) || 0, mediaHeight: Number(input.mediaHeight) || 0,
+      campaignId: renditionId(input.campaignId)?input.campaignId:'',
+      creativeId: renditionId(input.creativeId)?input.creativeId:'',
+      duration: Number(input.duration)||0,
       ctaLabel: String(input.ctaLabel || 'Conocer más').slice(0, 42), sound: type === 'video' && input.sound === true,
       adCode: /^[0-9]{6}$/.test(String(input.adCode||'')) ? String(input.adCode) : '',
     } : null;
     if(JSON.stringify(next)!==JSON.stringify(creative)){
       preparedMedia?.cancel();preparedMedia=null;creative=next;
     }
-    if(placement==='entry'&&creative&&!media&&!starting&&!preparedMedia&&!document.hidden&&promosEnabled&&canShowAds()&&!navigator.connection?.saveData)preparedMedia=prepareAdMedia(creative);
+    if(placement==='entry'&&creative&&(!media||showingPromo)&&!starting&&!preparedMedia&&!document.hidden&&promosEnabled&&canShowAds()){
+      const selected=creative,pending=prepareAdMedia(selected);
+      preparedMedia=pending;
+      // A late paid selection may arrive while the house promo is already
+      // visible. Prepare it in parallel and close only that promo when ready.
+      void pending.promise.then(node=>{
+        if(preparedMedia!==pending||creative!==selected)return;
+        if(node&&media&&showingPromo&&!starting&&canShowAds()&&!document.hidden)close(true);
+        else if(!media)scheduleVerticalAds();
+      });
+    }
     return Boolean(creative);
   }
 
@@ -1059,6 +1105,7 @@ function createVerticalAd({placement, id, part}) {
   return {
     start, close, setCreative, isRunning: () => starting || Boolean(media),
     isOpen: () => Boolean(media), isSponsored: () => Boolean(media && !showingPromo),
+    isPromo: () => Boolean(media && showingPromo),
     canFinishOffline: () => canFinishOfflineMedia(media,elapsed,showingPromo),
     getCreative: () => creative && {...creative},
   };
@@ -1074,14 +1121,16 @@ const adSpec = {
 
 let entryShown = false, entrySponsoredShown = false;
 let entryFallbackAt = Date.now()+ENTRY_AD_GRACE_MS, entryFallbackTimer = 0;
-const entryFallbackDue = () => !entryShown && Date.now() >= entryFallbackAt;
+let entryInventoryPending=false;
+const entryFallbackDue = () => !entryShown && !entryInventoryPending && Date.now() >= entryFallbackAt;
+function setEntryInventoryPending(value){
+  entryInventoryPending=Boolean(value);
+  if(!entryInventoryPending)scheduleVerticalAds();
+}
+window.TaskFlowAdsV50.setEntryInventoryPending=setEntryInventoryPending;
 function armEntryFallback(){
   clearTimeout(entryFallbackTimer);
   entryFallbackTimer=setTimeout(scheduleVerticalAds,Math.max(0,entryFallbackAt-Date.now()));
-}
-function waitForEntryCreative(promise){
-  let timer;
-  return Promise.race([promise.then(node=>({node})),new Promise(resolve=>{timer=setTimeout(()=>resolve({timedOut:true}),ENTRY_AD_GRACE_MS)})]).finally(()=>clearTimeout(timer));
 }
 let showTimer = 0;
 let clickCount = 0;
@@ -1139,7 +1188,7 @@ function scheduleVerticalAds() {
 window.TaskFlowEntryAdV56 = {
   spec: Object.freeze({...adSpec, displaySeconds: HOLD_MS / 1000, imageFormats: ['jpg','jpeg','png','webp','gif']}),
   setCreative: entry.setCreative, show: showEntry, close: entry.close,
-  getCreative: entry.getCreative, isRunning: entry.isRunning, isSponsored: entry.isSponsored, canFinishOffline: entry.canFinishOffline, hasShown: () => entrySponsoredShown,
+  getCreative: entry.getCreative, isRunning: entry.isRunning, isSponsored: entry.isSponsored, isPromo: entry.isPromo, canFinishOffline: entry.canFinishOffline, hasShown: () => entrySponsoredShown,
 };
 window.TaskFlowInteractionAdV57 = {
   spec: Object.freeze({...adSpec, requiredInteractions: REQUIRED_TAPS, minimumDisplaySeconds: HOLD_MS / 1000,
