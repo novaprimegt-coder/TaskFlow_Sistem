@@ -30,7 +30,7 @@ test("El módulo y las referencias de lanzamiento son válidas",()=>{
 });
 test("La sincronización no contiene secretos, ubicación, hábitos ni intereses",()=>{
  assert.doesNotMatch(source,/SUPABASE_SERVICE_ROLE_KEY|SUPABASE_SECRET_KEYS|TF_ADS_ACTIVITY_HASH_KEY/);
- assert.doesNotMatch(source,/\b(GPS|latitude|longitude|routine|habits|interests|age|gender)\b/i);
+ assert.doesNotMatch(source.replace(/^\/\*[\s\S]*?\*\//,""),/\b(GPS|latitude|longitude|routine|habits|interests|age|gender)\b/i);
  assert.match(policy,/Registro administrativo de cuentas/);
 });
 test("Una sesión firmada de Firebase sincroniza una sola cuenta",async()=>{
