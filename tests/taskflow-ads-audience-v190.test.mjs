@@ -260,5 +260,5 @@ test("calidad alta solo en conexión suficiente y sin ahorro de datos",()=>{
  assert.equal(ctx.preferHighAdQuality({effectiveType:"4g",downlink:5}),true);
  assert.match(src,/prepareAdVideoSource\(hq,true,6000\)/);
  assert.match(src,/const variant=await lightPromise/);
- assert.match(src,/if\(!valid\)disposeMedia\(node\);\n    resolve\(valid\?node:null\)/);
+ assert.match(src,/else if\(banner\)releaseAdObjectURL\(node\)/);
 });

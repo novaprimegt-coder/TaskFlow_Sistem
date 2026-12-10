@@ -748,7 +748,7 @@ function prepareAdImage(creative,{banner=false}={}){
   function finish(valid){
     if(finished)return;finished=true;accepted=valid;clearTimeout(timeout);
     node.removeEventListener('load',ready);node.removeEventListener('error',failed);
-    if(!valid)disposeMedia(node);
+    if(!valid)disposeMedia(node);else if(banner)releaseAdObjectURL(node);
     resolve(valid?node:null);
   }
   async function ready(){
