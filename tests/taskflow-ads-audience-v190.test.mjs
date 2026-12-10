@@ -252,3 +252,13 @@ test("la copia de reproducción debe corresponder exactamente al creativo selecc
  const before=requests;assert.equal(await ctx.resolveVariant({...creative,campaignId:"../unsafe"}),null);assert.equal(requests,before);
  assert.match(src,/prepareAdVideoSource\(variant,true\)/);assert.match(src,/active=prepareAdVideoSource\(creative\)/);
 });
+
+test("calidad alta solo en conexión suficiente y sin ahorro de datos",()=>{
+ const src=read("taskflow-ads-runtime-v157.js"),a=src.indexOf("function preferHighAdQuality("),b=src.indexOf("const renditionId=",a),ctx={};
+ runInNewContext(src.slice(a,b),ctx);
+ for(const c of [undefined,{}, {effectiveType:"3g",downlink:10},{saveData:true,downlink:10},{effectiveType:"4g",downlink:1}])assert.equal(ctx.preferHighAdQuality(c),false);
+ assert.equal(ctx.preferHighAdQuality({effectiveType:"4g",downlink:5}),true);
+ assert.match(src,/prepareAdVideoSource\(hq,true,6000\)/);
+ assert.match(src,/const variant=await lightPromise/);
+ assert.match(src,/if\(!valid\)disposeMedia\(node\);\n    resolve\(valid\?node:null\)/);
+});
