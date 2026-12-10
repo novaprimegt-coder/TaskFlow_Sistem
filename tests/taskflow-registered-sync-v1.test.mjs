@@ -9,19 +9,19 @@ const policy=readFileSync(new URL("../taskflow-policies-v161.js",import.meta.url
 function setup(){
  let user={uid:"verified-firebase-user"},token="firebase_signed_token",network=true;
  let tokenLoader=()=>Promise.resolve(token);
- const writes=[],events=new Map();
+ const writes=[],events=new Map(),timers=[];
  const window={TaskFlowFirebase:{getUser:()=>user,getIdToken:(force)=>tokenLoader(force)},addEventListener:(name,cb)=>events.set("window:"+name,cb)};
  const document={readyState:"loading",hidden:false,addEventListener:(name,cb)=>events.set("document:"+name,cb)};
  const navigator={get onLine(){return network}};
  const context={window,document,navigator,AbortController,Date,JSON,Promise,Error,
-  setTimeout:()=>1,clearTimeout:()=>{},setInterval:()=>1,
+  setTimeout:(cb,ms)=>{timers.push({cb,ms});return timers.length},clearTimeout:()=>{},setInterval:()=>1,
   fetch:async(url,options)=>{
    writes.push({url,options});
    return {ok:true,json:async()=>({ok:true})}
   }
  };
  runInNewContext(source,context);
- return {window,writes,events,setUser:v=>{user=v},setTokenLoader:fn=>{tokenLoader=fn},setNetwork:v=>{network=v}};
+ return {window,writes,events,timers,setUser:v=>{user=v},setTokenLoader:fn=>{tokenLoader=fn},setNetwork:v=>{network=v}};
 }
 test("El módulo y las referencias de lanzamiento son válidas",()=>{
  new Script(source);
@@ -53,6 +53,20 @@ test("Una cuenta cambiada durante la solicitud cancela la sincronización",async
  h.setTokenLoader(async()=>{h.setUser({uid:"other-user"});return "old-user-token"});
  assert.equal(await h.window.TaskFlowRegisteredSyncV1.refresh(),false);
  assert.equal(h.writes.length,0);
+});
+test("Un cambio de usuario durante la petición sincroniza inmediatamente la cuenta nueva",async()=>{
+ const h=setup();let changed=false;
+ h.setTokenLoader(async()=>{
+  if(!changed){changed=true;h.setUser({uid:"new-user"})}
+  return "valid-token";
+ });
+ assert.equal(await h.window.TaskFlowRegisteredSyncV1.refresh(),false);
+ const urgent=h.timers.find(t=>t.ms===0);
+ assert.ok(urgent,"La actualización de cuenta requiere reintento inmediato");
+ urgent.cb();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(h.writes.length,1);
+ assert.equal(h.writes[0].options.headers.Authorization,"Bearer valid-token");
 });
 test("En modo sin conexión no se intenta enviar ninguna cuenta",async()=>{
  const h=setup();h.setNetwork(false);
