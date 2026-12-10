@@ -1,0 +1,23 @@
+name: TaskFlow ADS video playback under weak connection
+on:
+  pull_request:
+    paths:
+      - 'taskflow-ads-runtime-v157.js'
+      - 'tests/taskflow-ads-video-browser.mjs'
+      - '.github/workflows/taskflow-ads-video-buffer.yml'
+permissions:
+  contents: read
+jobs:
+  video:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=1080x1920:rate=12" -t 10.5 -c:v libvpx-vp9 -deadline realtime -cpu-used 6 -b:v 350k -an /tmp/taskflow-ad-test.webm
+          node tests/taskflow-ads-video-browser.mjs /tmp/taskflow-ad-test.webm
