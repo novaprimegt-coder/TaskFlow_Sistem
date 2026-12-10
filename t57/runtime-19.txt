@@ -133,9 +133,9 @@ const headExtras='<style id="tfPermissionsT52Style">'+TF_T52_PERMISSION_CSS+'</s
  '<link rel="stylesheet" href="'+htmlAttr(assetUrl('taskflow-onboarding-v161.css'))+'">'+
  '<script src="'+htmlAttr(assetUrl('taskflow-selects-v159.js'))+'"><'+'/script>'+
  '<script src="'+htmlAttr(assetUrl('taskflow-icons-v158.js')+'&ui=159')+'"><'+'/script>'+
- '<script defer src="'+htmlAttr(assetUrl('taskflow-ads-runtime-v157.js')+'&ui=187-espacios-publicitarios-age198')+'"><'+'/script>'+
+ '<script defer src="'+htmlAttr(assetUrl('taskflow-ads-runtime-v157.js')+'&ui=187-espacios-publicitarios-age198-late-entry-v12-6')+'"><'+'/script>'+
  '<script defer src="'+htmlAttr(assetUrl('taskflow-ads-geo-consent.js')+'&privacy=1-opt-in')+'"><'+'/script>'+
- '<script defer src="'+htmlAttr(assetUrl('taskflow-ads-bridge.js')+'&ads=3.11-multi-placement-v12-3')+'"><'+'/script>'+
+ '<script defer src="'+htmlAttr(assetUrl('taskflow-ads-bridge.js')+'&ads=3.12-catalog-recovery-v12-6')+'"><'+'/script>'+
  '<link rel="stylesheet" href="'+htmlAttr(assetUrl('taskflow-ads-audience-v178.css')+'&privacy=policies-v207')+'">'+
  '<script defer src="'+htmlAttr(assetUrl('taskflow-ads-audience-v178.js')+'&privacy=policies-v207')+'"><'+'/script>'+
  '<script defer src="'+htmlAttr(assetUrl('taskflow-registered-sync-v1.js')+'&registry=admin-v1')+'"><'+'/script>'+

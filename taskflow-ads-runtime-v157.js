@@ -839,7 +839,7 @@ const adSpec = {
   videoFormats: ['mp4', 'webm'], videoSoundAllowed: true, audioPriority: true, audioResumeDelayMs: 1000,
 };
 
-let entryShown = false;
+let entryShown = false, entrySponsoredShown = false;
 let showTimer = 0;
 let clickCount = 0;
 function readCount() {
@@ -867,10 +867,12 @@ const available = () => promosEnabled && !document.hidden && !permissionsOpen() 
 const canPresent = () => available() && !document.documentElement.classList.contains('tf-paypal-noads-checking');
 const choosing = () => window.TaskFlowSelectsV159?.isOpen() ||
   Boolean(document.querySelector('.tf-icon-picker.open,.tf-icon-sheet.tf-v102-detached-open'));
-const canEnter = () => !entryShown && canPresent() && !choosing() && !interaction.isOpen();
+const entryOpportunity = () => !entryShown || (!entrySponsoredShown && !!entry.getCreative());
+const canEnter = () => entryOpportunity() && canPresent() && !choosing() && !interaction.isOpen();
 async function showEntry() {
   if (!await entry.start(canEnter)) return false;
   entryShown = true;
+  if(entry.isSponsored())entrySponsoredShown=true;
   return true;
 }
 async function showInteraction() {
@@ -885,8 +887,8 @@ function scheduleVerticalAds() {
   // Esperar a que termine la acción del toque antes de presentar el diálogo.
   showTimer = setTimeout(() => {
     showTimer = 0;
-    if (!entryShown) {
-      if (entry.getCreative() || promoReady.has('entry')) void showEntry();
+    if (entryOpportunity() && (entry.getCreative() || (!entryShown && promoReady.has('entry')))) {
+      if(!entry.isRunning())void showEntry();
     } else if (interactionArmed) void showInteraction();
   }, 0);
 }
@@ -894,7 +896,7 @@ function scheduleVerticalAds() {
 window.TaskFlowEntryAdV56 = {
   spec: Object.freeze({...adSpec, displaySeconds: HOLD_MS / 1000, imageFormats: ['jpg','jpeg','png','webp','gif']}),
   setCreative: entry.setCreative, show: showEntry, close: entry.close,
-  getCreative: entry.getCreative, isRunning: entry.isRunning, isSponsored: entry.isSponsored, hasShown: () => entryShown,
+  getCreative: entry.getCreative, isRunning: entry.isRunning, isSponsored: entry.isSponsored, hasShown: () => entrySponsoredShown,
 };
 window.TaskFlowInteractionAdV57 = {
   spec: Object.freeze({...adSpec, requiredInteractions: REQUIRED_TAPS, minimumDisplaySeconds: HOLD_MS / 1000,
@@ -927,7 +929,7 @@ new MutationObserver(scheduleVerticalAds).observe(document.documentElement, {
 });
 window.addEventListener('pageshow', event => {
   if (event.persisted && !entry.isOpen()) {
-    entryShown = false;
+    entryShown = false;entrySponsoredShown=false;
     setPromoReady('entry', false);
     document.dispatchEvent(new Event('taskflow:entry-ad-reentered'));
   }
