@@ -3,7 +3,14 @@ on:
   push:
     branches:
       - qa/registered-users-client-e2e-20261209
+      - main
     paths:
+      - 'taskflow-registered-sync-v1.js'
+      - 'tests/taskflow-registered-sync-live-client.mjs'
+      - '.github/workflows/taskflow-registered-sync-live-client.yml'
+  pull_request:
+    paths:
+      - 'taskflow-registered-sync-v1.js'
       - 'tests/taskflow-registered-sync-live-client.mjs'
       - '.github/workflows/taskflow-registered-sync-live-client.yml'
   workflow_dispatch:
