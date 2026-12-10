@@ -15,18 +15,22 @@ class FakeVideo {
 function harness(){
  let node,tick=0,seq=0;const timers=new Map();
  const context={HTMLVideoElement:FakeVideo,document:{createElement(){return node=new FakeVideo()}},Image:class{},releaseAdAudio(){},
- setTimeout(fn){const id=++seq;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),
+ setTimeout(fn,ms){const id=++seq;timers.set(id,fn);fn.delay=ms;return id;},clearTimeout:id=>timers.delete(id),
  setInterval(fn){const id=++seq;timers.set(id,fn);return id;},clearInterval:id=>timers.delete(id),queueMicrotask,
- WIDTH:1080,HEIGHT:1920,HOLD_MS:10000,VIDEO_MAX_SECONDS:180,VIDEO_TOLERANCE:.05,VIDEO_BUFFER_SECONDS:12,VIDEO_PREPARE_MS:26000};
+ WIDTH:1080,HEIGHT:1920,HOLD_MS:10000,VIDEO_MAX_SECONDS:180,VIDEO_TOLERANCE:.05,VIDEO_BUFFER_SECONDS:12,VIDEO_BUFFER_GRACE_MS:1200,VIDEO_PREPARE_MS:26000};
  runInNewContext(extract('function exactImage','function releaseAdAudio')+'\nthis.load=loadMedia;this.ready=videoBufferReady;',context);
- return {context,get node(){return node},timers};
+ return {context,get node(){return node},timers,runDelay(ms){const fn=[...timers.values()].find(f=>f.delay===ms);assert.ok(fn,'Missing timeout '+ms);fn();}};
 }
 const creative={type:'video',src:'https://example.test/video.mp4',mediaWidth:1080,mediaHeight:1920};
-test('primer fotograma no abre anuncio; exige reserva continua y decodificación',async()=>{
+test('prefiere reserva continua sin bloquear indefinidamente el primer fotograma',async()=>{
  const h=harness();let resolved=false;const p=h.context.load(creative).then(n=>{resolved=true;return n});
  const n=h.node;n.readyState=2;n.ranges=[[0,1]];n.fire('loadeddata');await Promise.resolve();assert.equal(resolved,false);
  n.readyState=4;n.ranges=[[0,4],[8,20]];n.fire('progress');await Promise.resolve();assert.equal(resolved,false);
  n.ranges=[[0,12]];n.fire('progress');assert.equal(await p,n);assert.equal(h.timers.size,0);assert.equal(n.preload,'auto');
+});
+test('video reproducible con reserva corta se entrega al anuncio inicial',async()=>{
+ const h=harness(),p=h.context.load(creative),n=h.node;n.readyState=2;n.ranges=[[0,.25]];n.fire('loadeddata');
+ h.runDelay(1200);assert.equal(await p,n);assert.equal(h.timers.size,0);assert.equal(n.src,creative.src);
 });
 test('video de diez segundos usa duración real y conserva HD autorizado',async()=>{
  const h=harness(),p=h.context.load({...creative,mediaWidth:2160,mediaHeight:3840});
@@ -46,14 +50,14 @@ test('contador solo avanza con video real; bloqueo prolongado libera interfaz',(
  const v=new FakeVideo();v.readyState=4;v.paused=false;
  let now=0,closed=0;const events=[];
  const c={media:v,HTMLVideoElement:FakeVideo,performance:{now:()=>now},document:{hidden:false,documentElement:{classList:{contains:()=>false}},dispatchEvent:e=>events.push(e)},permissionsOpen:()=>false,
- clearTimeout(){},setTimeout(){return 1},timer:0,clockActive:false,elapsed:0,lastTick:0,lastVideoTime:0,stalledFor:0,reportedVisible:false,showingPromo:false,HOLD_MS:10000,VIDEO_STALL_MS:8000,playingCreative:creative,placement:'entry',updateClock(){},close(){closed++;c.media=null},CustomEvent:class{constructor(type,opts){this.type=type;this.detail=opts.detail}}};
+ clearTimeout(){},setTimeout(){return 1},timer:0,clockActive:false,elapsed:0,lastTick:0,lastVideoTime:0,stalledFor:0,reportedVisible:false,showingPromo:false,HOLD_MS:10000,VIDEO_STALL_MS:8000,playingCreative:creative,placement:'entry',entryShown:true,entrySponsoredShown:true,updateClock(){},close(){closed++;c.media=null},CustomEvent:class{constructor(type,opts){this.type=type;this.detail=opts.detail}}};
  runInNewContext(extract('  function advanceClock()','  function fitMedia()')+'\nthis.tick=advanceClock;',c);
  c.tick();
  for(let i=0;i<10;i++){now+=100;v.currentTime+=.1;c.tick();}
  assert.ok(c.elapsed>=999&&c.elapsed<=1000.01);assert.equal(events.filter(e=>e.type==='taskflow:ads-media-visible').length,1);
  for(let i=0;i<20;i++){now+=100;c.tick();}assert.ok(c.elapsed<=1000.01);assert.equal(closed,0);
  v.currentTime+=.1;now+=100;c.tick();assert.equal(c.stalledFor,0);
- for(let i=0;i<81;i++){now+=100;c.tick();}assert.equal(closed,1);assert.equal(events.at(-1).type,'taskflow:ad-media-rejected');
+ for(let i=0;i<81;i++){now+=100;c.tick();}assert.equal(closed,1);assert.equal(events.at(-1).type,'taskflow:ad-media-rejected');assert.equal(c.entryShown,false);assert.equal(c.entrySponsoredShown,false);
 });
 test('impresión requiere medio realmente listo y video iniciado',()=>{
  const start=bridge.indexOf('function adMediaPlaying('),end=bridge.indexOf('function recordVisibleAd',start),c={};
@@ -63,4 +67,20 @@ test('impresión requiere medio realmente listo y video iniciado',()=>{
  assert.equal(c.check({tagName:'VIDEO',paused:false,ended:false,readyState:3,currentTime:2}),true);
  assert.equal(c.check({tagName:'IMG',complete:true,naturalWidth:1080}),true);
  assert.ok(read('index.html').includes('video-buffer-v12-9'));
+});
+
+test('ingreso abre el video validado aun si el navegador limita la reserva y conserva la prioridad',async()=>{
+ const code=extract('  async function start(canStart)','  function close(force = false)');
+ const h=harness();const opened=[],events=[];
+ const c={creative,media:null,prepared:null,starting:false,placement:'entry',promosEnabled:true,promoReady:new Set(),window:{TaskFlowNoAds:{waitForStatus:async()=>{}}},document:{dispatchEvent:e=>events.push(e)},CustomEvent:class{constructor(type,opts){this.type=type;this.detail=opts.detail}},prepareVideo(selected){return {selected,promise:h.context.load(selected)}},loadMedia:h.context.load,disposeMedia(){},showMedia(node,selected){opened.push({node,selected});c.media=node}};
+ runInNewContext(code+'\nthis.start=start;',c);
+ const p=c.start(()=>true);await Promise.resolve();const n=h.node;assert.ok(n);
+ n.readyState=2;n.ranges=[[0,.5]];n.fire('loadeddata');h.runDelay(1200);
+ assert.equal(await p,true);assert.equal(opened.length,1);assert.equal(opened[0].node,n);assert.equal(opened[0].selected,creative);assert.equal(events.length,0);
+ assert.equal(await c.start(()=>true),false,'Sin diálogo duplicado');
+ const selection=extract('const entryOpportunity =','window.TaskFlowEntryAdV56 =');
+ const q=[];let entryCalls=0,interactionCalls=0;
+ const scheduler={entryShown:false,entrySponsoredShown:false,interactionArmed:true,showTimer:0,entry:{getCreative:()=>creative,isRunning:()=>false,start:async()=>{entryCalls++;return true},isSponsored:()=>true},interaction:{isOpen:()=>false,start:async()=>{interactionCalls++;return true}},canPresent:()=>true,choosing:()=>false,readCount:()=>10,REQUIRED_TAPS:10,setCount(){},promoReady:new Set(),setTimeout:fn=>{q.push(fn);return 1}};
+ runInNewContext(selection+'\nthis.schedule=scheduleVerticalAds;',scheduler);
+ scheduler.schedule();q.shift()();await Promise.resolve();await Promise.resolve();assert.equal(entryCalls,1);assert.equal(interactionCalls,0);assert.equal(scheduler.entrySponsoredShown,true);
 });

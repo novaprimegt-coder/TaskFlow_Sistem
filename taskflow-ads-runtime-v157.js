@@ -510,6 +510,7 @@ const VIDEO_MAX_SECONDS = 180;
 const VIDEO_TOLERANCE = .05;
 const REQUIRED_TAPS = 10;
 const VIDEO_BUFFER_SECONDS = 12;
+const VIDEO_BUFFER_GRACE_MS = 1200;
 const VIDEO_PREPARE_MS = 26000;
 const VIDEO_STALL_MS = 8000;
 const COUNT_KEY = 'taskflow_interaction_ad_count_v160';
@@ -548,7 +549,10 @@ function disposeMedia(node) {
   }
 }
 
-// Validate the original creative and reserve playable content, not just a first frame.
+// Prefer a long reserve, but never reject an otherwise playable creative for a short buffer.
+function videoStartReady(node) {
+  return exactVideo(node) && node.readyState >= 2;
+}
 function videoBufferReady(node) {
   if (!exactVideo(node) || node.readyState < 3) return false;
   const need = Math.min(node.duration, VIDEO_BUFFER_SECONDS);
@@ -581,13 +585,14 @@ function loadMedia(creative, signal) {
     node.draggable = false;
   }
   return new Promise(resolve => {
-    let finished = false, decoding = false;
-    const timeout = setTimeout(failed, video ? VIDEO_PREPARE_MS : 16000);
+    let finished = false, decoding = false, softTimer = 0, graceElapsed = false;
+    const timeout = setTimeout(() => finish(video && videoStartReady(node) && dimensionsMatch()), video ? VIDEO_PREPARE_MS : 16000);
     const poll = video ? setInterval(ready, 250) : 0;
     function finish(valid) {
       if (finished) return;
       finished = true;
       clearTimeout(timeout);
+      clearTimeout(softTimer);
       clearInterval(poll);
       for(const event of readyEvents) node.removeEventListener(event, ready);
       node.removeEventListener('error', failed);
@@ -595,18 +600,24 @@ function loadMedia(creative, signal) {
       if (!valid) disposeMedia(node);
       resolve(valid ? node : null);
     }
+    function dimensionsMatch(){
+      const width=video?node.videoWidth:node.naturalWidth;
+      const height=video?node.videoHeight:node.naturalHeight;
+      return (!creative.mediaWidth||width===creative.mediaWidth)&&(!creative.mediaHeight||height===creative.mediaHeight);
+    }
     async function ready() {
       if(finished || decoding) return;
       if(video && node.readyState < 1) return;
-      const width = video ? node.videoWidth : node.naturalWidth;
-      const height = video ? node.videoHeight : node.naturalHeight;
-      if (!(video ? exactVideo(node) : exactImage(node)) ||
-          (creative.mediaWidth && width !== creative.mediaWidth) ||
-          (creative.mediaHeight && height !== creative.mediaHeight)) {
-        finish(false);
-        return;
+      if (!(video ? exactVideo(node) : exactImage(node)) || !dimensionsMatch()) {
+        finish(false);return;
       }
-      if(video && !videoBufferReady(node)) return;
+      if(video && !videoBufferReady(node)) {
+        if(!videoStartReady(node)) return;
+        if(!graceElapsed){
+          if(!softTimer)softTimer=setTimeout(()=>{softTimer=0;graceElapsed=true;void ready();},VIDEO_BUFFER_GRACE_MS);
+          return;
+        }
+      }
       decoding = true;
       try {
         if (!video && typeof node.decode === 'function') await node.decode();
@@ -760,6 +771,7 @@ function createVerticalAd({placement, id, part}) {
     if(!visible || !playing) reportedVisible=false;
     if(video && visible && elapsed < HOLD_MS && stalledFor >= VIDEO_STALL_MS){
       const selected=playingCreative;
+      if(placement==='entry') {entryShown=false;entrySponsoredShown=false;}
       if(selected)document.dispatchEvent(new CustomEvent('taskflow:ad-media-rejected',{detail:{placement,src:selected.src}}));
       close(true);return;
     }
@@ -848,11 +860,8 @@ function createVerticalAd({placement, id, part}) {
         }));
         return false;
       }
-      if(selected.type==='video'&&!videoBufferReady(node)){
-        disposeMedia(node);creative=null;
-        document.dispatchEvent(new CustomEvent('taskflow:ad-media-rejected',{detail:{placement,src:selected.src}}));
-        return false;
-      }
+      // The browser may evict a portion of the buffer after preload. Keep the
+      // validated creative and let the playback monitor handle recovery.
       showMedia(node, selected);
       return true;
     } finally {
@@ -894,6 +903,7 @@ function createVerticalAd({placement, id, part}) {
     }
     // Warm only the entry creative; the interaction placement loads when armed.
     if(placement==='entry'&&creative?.type==='video'&&!media&&!starting&&!document.hidden&&promosEnabled&&canShowAds()&&!navigator.connection?.saveData)prepareVideo(creative);
+    if(placement==='entry'&&creative&&!media) scheduleVerticalAds();
     return Boolean(creative);
   }
 
