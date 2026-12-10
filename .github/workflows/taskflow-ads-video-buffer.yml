@@ -21,4 +21,6 @@ jobs:
       - run: sudo apt-get install -y --no-install-recommends ffmpeg
       - run: |
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=1080x1920:rate=12" -t 10.5 -c:v libvpx-vp9 -deadline realtime -cpu-used 6 -b:v 350k -an /tmp/taskflow-ad-test.webm
-          node tests/taskflow-ads-video-browser.mjs /tmp/taskflow-ad-test.webm
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=1200x180:rate=8" -t 2 /tmp/taskflow-ad-banner.gif
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=size=1080x1920:rate=1" -frames:v 1 -threads 1 /tmp/taskflow-ad-vertical.png
+          node tests/taskflow-ads-video-browser.mjs /tmp/taskflow-ad-test.webm /tmp/taskflow-ad-banner.gif /tmp/taskflow-ad-vertical.png

@@ -135,9 +135,9 @@ test("precarga exige reserva contigua de video y no solo el primer fotograma",()
 });
 test("el reproductor reutiliza la precarga y cancela al reemplazar o retirar el creativo",()=>{
  const src=read("taskflow-ads-runtime-v157.js");
- assert.match(src,/if\(creative\?\.type==='video'&&!media\)preparedVideo=prepareAdVideo\(creative\)/);
- assert.match(src,/preparedVideo\|\|prepareAdVideo\(selected\)/);
- assert.match(src,/preparedVideo\?\.cancel\(\);preparedVideo=null/);
+ assert.match(src,/if\(creative&&!media\)preparedMedia=prepareAdMedia\(creative\)/);
+ assert.match(src,/preparedMedia\|\|prepareAdMedia\(selected\)/);
+ assert.match(src,/preparedMedia\?\.cancel\(\);preparedMedia=null/);
  assert.match(src,/VIDEO_PRELOAD_LIMIT_MS = 45000/);
  assert.match(src,/if\(!valid\)disposeMedia\(node\)/);
  assert.match(src,/onFailure:\(\)=>\{if\(media===node\)close\(true,selected\.src\)\}/);
@@ -157,4 +157,22 @@ test("una interrupción se recupera con reserva suficiente o termina sin bloquea
  listeners.get("playing")({type:"playing"});assert.deepEqual(states,[true,false]);
  buffer=0;now=1000;listeners.get("waiting")({type:"waiting"});assert.equal(paused,2);
  now=13001;poll();assert.equal(failures,1);assert.equal(cleared,1);assert.equal(listeners.size,0);
+});
+
+test("caché multimedia completa, acotada, compartida y sin alterar originales",async()=>{
+ const src=read("taskflow-ads-runtime-v157.js");
+ const start=src.indexOf("const AD_LOCAL_FILE_LIMIT="),end=src.indexOf("function setLocalAdSource(",start);
+ let requests=0,mode="ok";
+ const ctx={Blob,AbortController,Date,setTimeout,clearTimeout,fetch:async()=>{
+  requests++;
+  if(mode==="cors")throw Error("CORS");
+  return new Response(new Uint8Array([1,2,3,4]),{headers:{"Content-Type":"image/gif","Content-Length":mode==="oversize"?String(40*1024*1024):mode==="partial"?"9":"4"}});
+ }};
+ runInNewContext(src.slice(start,end),ctx);
+ const [a,b]=await Promise.all([ctx.fetchCompleteAdFile("https://example.test/one.gif","gif"),ctx.fetchCompleteAdFile("https://example.test/one.gif","gif")]);
+ assert.equal(a.size,4);assert.equal(a,b);assert.equal(requests,1);
+ assert.equal(await ctx.fetchCompleteAdFile("https://example.test/one.gif","gif"),a);assert.equal(requests,1);
+ for(const type of ["cors","oversize","partial"]){mode=type;assert.equal(await ctx.fetchCompleteAdFile("https://example.test/"+type+".gif","gif"),null)}
+ assert.match(src,/releaseAdObjectURL/);
+ assert.match(read("taskflow-ads-bridge.js"),/TaskFlowAdsV50\.prepareBanner\(ad\)/);
 });

@@ -543,6 +543,73 @@ function disposeMedia(node) {
   } else {
     node.removeAttribute('src');
   }
+  releaseAdObjectURL(node);
+}
+
+// Download complete public media once, bounded and only in memory.
+// No targeting data, private responses or changes to the original files.
+const AD_LOCAL_FILE_LIMIT=32*1024*1024;
+const AD_LOCAL_CACHE_LIMIT=48*1024*1024;
+const AD_LOCAL_TTL=5*60*1000;
+const adLocalFiles=new Map(),adLocalInflight=new Map();
+let adLocalBytes=0,adLocalReserved=0;
+function pruneAdLocalFiles(required=0){
+  for(const [key,item] of adLocalFiles){
+    if(item.expires<=Date.now()||adLocalBytes+required>AD_LOCAL_CACHE_LIMIT){
+      adLocalFiles.delete(key);adLocalBytes-=item.blob.size;
+    }
+  }
+}
+async function fetchCompleteAdFile(src,type){
+  if(!/^https?:\/\//i.test(src)||typeof fetch!=='function'||typeof AbortController!=='function')return null;
+  const key=type+'|'+src;
+  pruneAdLocalFiles();
+  const saved=adLocalFiles.get(key);
+  if(saved){adLocalFiles.delete(key);adLocalFiles.set(key,saved);return saved.blob}
+  if(adLocalInflight.has(key))return adLocalInflight.get(key);
+  // At most one full-size download at a time; other ads can use native loading.
+  if(adLocalReserved+AD_LOCAL_FILE_LIMIT>AD_LOCAL_CACHE_LIMIT)return null;
+  pruneAdLocalFiles(AD_LOCAL_FILE_LIMIT);
+  adLocalReserved+=AD_LOCAL_FILE_LIMIT;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),35000);
+  const job=(async()=>{
+    let reader;
+    try{
+      const response=await fetch(src,{mode:'cors',credentials:'omit',referrerPolicy:'no-referrer',cache:'default',signal:controller.signal});
+      if(!response.ok||response.status!==200)return null;
+      const contentType=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+      const length=Number(response.headers.get('content-length')||0);
+      if(length>AD_LOCAL_FILE_LIMIT||!(type==='video'?/^video\/(mp4|webm)$/.test(contentType):/^image\/(jpeg|png|webp|gif)$/.test(contentType))||!response.body?.getReader)return null;
+      reader=response.body.getReader();
+      const chunks=[];let received=0;
+      while(true){
+        const {done,value}=await reader.read();
+        if(done)break;
+        received+=value.byteLength;
+        if(received>AD_LOCAL_FILE_LIMIT)return null;
+        chunks.push(value);
+      }
+      if(!received||(length&&received!==length))return null;
+      const blob=new Blob(chunks,{type:contentType});
+      pruneAdLocalFiles(blob.size);
+      if(adLocalBytes+blob.size<=AD_LOCAL_CACHE_LIMIT){adLocalFiles.set(key,{blob,expires:Date.now()+AD_LOCAL_TTL});adLocalBytes+=blob.size}
+      return blob;
+    }catch(_){return null}
+    finally{clearTimeout(timer);controller.abort();try{await reader?.cancel()}catch(_){}}
+  })();
+  adLocalInflight.set(key,job);
+  try{return await job}finally{adLocalInflight.delete(key);adLocalReserved-=AD_LOCAL_FILE_LIMIT}
+}
+function setLocalAdSource(node,blob,src){
+  if(blob){
+    const url=URL.createObjectURL(blob);
+    node.dataset.tfAdObjectUrl=url;
+    node.src=url;
+  }else node.src=src;
+}
+function releaseAdObjectURL(node){
+  const url=node.dataset?.tfAdObjectUrl;
+  if(url){delete node.dataset.tfAdObjectUrl;URL.revokeObjectURL(url)}
 }
 
 // Prepare the actual video element once and reuse it on screen. No duplicate
@@ -581,7 +648,7 @@ function createAdVideo() {
 }
 function prepareAdVideo(creative) {
   const node=createAdVideo();
-  let done=false,accepted=false,interval=0,timeout=0,resolve;
+  let done=false,accepted=false,interval=0,timeout=0,resolve,local=false;
   const events=['loadedmetadata','loadeddata','progress','canplay','canplaythrough','durationchange'];
   const promise=new Promise(r=>{resolve=r});
   function finish(valid) {
@@ -598,41 +665,57 @@ function prepareAdVideo(creative) {
     if(!exactVideo(node)||(creative.mediaWidth&&node.videoWidth!==creative.mediaWidth)||
        (creative.mediaHeight&&node.videoHeight!==creative.mediaHeight)){finish(false);return}
     const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-    if(videoBufferReady(node,videoStartBuffer(node,connection)))finish(true);
+    if(local?node.readyState>=3:videoBufferReady(node,videoStartBuffer(node,connection)))finish(true);
   }
   function failed(){finish(false)}
   for(const event of events)node.addEventListener(event,check);
   node.addEventListener('error',failed);
   interval=setInterval(check,250);
-  timeout=setTimeout(failed,VIDEO_PRELOAD_LIMIT_MS);
-  node.src=creative.src;
-  node.load();
-  check();
+  void (async()=>{
+    const blob=await fetchCompleteAdFile(creative.src,'video');
+    if(done)return;
+    local=Boolean(blob);
+    timeout=setTimeout(failed,local?12000:VIDEO_PRELOAD_LIMIT_MS);
+    setLocalAdSource(node,blob,creative.src);node.load();check();
+  })().catch(failed);
   return {promise,cancel(){if(!done)finish(false);else if(accepted){accepted=false;disposeMedia(node)}}};
 }
-function loadMedia(creative) {
-  if(creative.type==='video')return prepareAdVideo(creative).promise;
+function prepareAdImage(creative,{banner=false}={}){
   const node=new Image();
-  node.alt='Anuncio';node.decoding='async';node.loading='eager';
+  node.alt=banner?'':'Anuncio';node.decoding='async';node.loading='eager';
   node.referrerPolicy='no-referrer';node.draggable=false;
-  return new Promise(resolve=>{
-    let finished=false;
-    const timeout=setTimeout(failed,16000);
-    function finish(valid){
-      if(finished)return;finished=true;clearTimeout(timeout);
-      node.removeEventListener('load',ready);node.removeEventListener('error',failed);
-      if(!valid)disposeMedia(node);resolve(valid?node:null);
-    }
-    async function ready(){
-      if(!exactImage(node)||(creative.mediaWidth&&node.naturalWidth!==creative.mediaWidth)||
-         (creative.mediaHeight&&node.naturalHeight!==creative.mediaHeight)){finish(false);return}
-      try{if(typeof node.decode==='function')await node.decode();finish(true)}catch(_){finish(false)}
-    }
-    function failed(){finish(false)}
-    node.addEventListener('load',ready);node.addEventListener('error',failed);
-    node.src=creative.src;if(node.complete)queueMicrotask(ready);
-  });
+  if(banner){node.style.objectFit='contain';node.style.imageRendering='auto'}
+  let finished=false,accepted=false,timeout=0,resolve,decoding=false;
+  const promise=new Promise(r=>{resolve=r});
+  function finish(valid){
+    if(finished)return;finished=true;accepted=valid;clearTimeout(timeout);
+    node.removeEventListener('load',ready);node.removeEventListener('error',failed);
+    if(!valid)disposeMedia(node);else releaseAdObjectURL(node);
+    resolve(valid?node:null);
+  }
+  async function ready(){
+    if(finished||decoding)return;
+    const w=node.naturalWidth,h=node.naturalHeight;
+    const valid=banner?((w===1200&&h===180)||(w===2400&&h===360)):exactImage(node);
+    if(!valid||(creative.mediaWidth&&w!==creative.mediaWidth)||(creative.mediaHeight&&h!==creative.mediaHeight)){finish(false);return}
+    decoding=true;
+    try{if(typeof node.decode==='function')await node.decode();finish(true)}catch(_){finish(false)}
+  }
+  function failed(){finish(false)}
+  node.addEventListener('load',ready);node.addEventListener('error',failed);
+  void (async()=>{
+    const blob=await fetchCompleteAdFile(creative.src,creative.type);
+    if(finished)return;
+    timeout=setTimeout(failed,blob?12000:30000);
+    setLocalAdSource(node,blob,creative.src);
+    if(node.complete)queueMicrotask(ready);
+  })().catch(failed);
+  return {promise,cancel(){if(!finished)finish(false);else if(accepted){accepted=false;disposeMedia(node)}}};
 }
+function prepareAdMedia(creative){
+  return creative.type==='video'?prepareAdVideo(creative):prepareAdImage(creative);
+}
+window.TaskFlowAdsV50.prepareBanner=creative=>prepareAdImage(creative,{banner:true}).promise;
 
 // Native progressive playback; when a buffer runs dry, pause once and wait
 // for a contiguous reserve before resuming from the same position.
@@ -714,7 +797,7 @@ function sponsorLink(url, label) {
 const permissionsOpen = () => Boolean(document.querySelector('#tfPermissionGateT52:not([hidden])'));
 
 function createVerticalAd({placement, id, part}) {
-  let creative = null, preparedVideo = null, stopVideoWatch = null, videoRecovering = false;
+  let creative = null, preparedMedia = null, stopVideoWatch = null, videoRecovering = false;
   let root, stage, button, timeLabel, progress, destination, label;
   let media = null;
   let starting = false;
@@ -859,10 +942,10 @@ function createVerticalAd({placement, id, part}) {
         showMedia(promoLink(placement), {promo: true, ctaLabel: 'Crear campaña'});
         return true;
       }
-      const pending=selected.type==='video'?(preparedVideo||prepareAdVideo(selected)):null;
-      if(pending)preparedVideo=pending;
-      const node=await (pending?pending.promise:loadMedia(selected));
-      if(preparedVideo===pending)preparedVideo=null;
+      const pending=preparedMedia||prepareAdMedia(selected);
+      preparedMedia=pending;
+      const node=await pending.promise;
+      if(preparedMedia===pending)preparedMedia=null;
       if (creative !== selected || !canStart()) {
         disposeMedia(node);
         return false;
@@ -903,7 +986,7 @@ function createVerticalAd({placement, id, part}) {
   }
 
   function setCreative(input) {
-    preparedVideo?.cancel();preparedVideo=null;
+    preparedMedia?.cancel();preparedMedia=null;
     const type = String(input?.type || '').toLowerCase();
     const src = adUrl(input?.src);
     creative = ['image', 'gif', 'video'].includes(type) && src ? {
@@ -912,7 +995,7 @@ function createVerticalAd({placement, id, part}) {
       ctaLabel: String(input.ctaLabel || 'Conocer más').slice(0, 42), sound: type === 'video' && input.sound === true,
       adCode: /^[0-9]{6}$/.test(String(input.adCode||'')) ? String(input.adCode) : '',
     } : null;
-    if(creative?.type==='video'&&!media)preparedVideo=prepareAdVideo(creative);
+    if(creative&&!media)preparedMedia=prepareAdMedia(creative);
     return Boolean(creative);
   }
 
