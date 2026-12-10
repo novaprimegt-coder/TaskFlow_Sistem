@@ -239,3 +239,12 @@ test("sin conexión se exige medio real y reserva suficiente; no se eligen anunc
  assert.equal(ctx.canFinishOfflineMedia({tagName:"IMG",complete:true,naturalWidth:1080},0,false),true);
  assert.equal(ctx.canFinishOfflineMedia({tagName:"IMG",complete:false,naturalWidth:1080},0,false),false);
 });
+
+test('banner no queda vacío durante precarga ni tras error de un creativo aprobado',async()=>{
+ const src=read('taskflow-ads-bridge.js');const a=src.indexOf('async function displayBanner('),b=src.indexOf('function runtimeReady(',a);
+ const selected={selectionToken:'token'},ad={...selected,id:'a',campaignId:'c',placement:'banner',renderRevision:'r'};
+ let resolve,fail=false;const calls=[];const element={querySelector:()=>null};
+ const ctx={bannerBusy:new Set(),bannerStatus:new Map(),recommendations:new Map([['slot',selected]]),document:{getElementById:()=>element},audienceIsCurrent:()=>true,catalog:[ad],adEligible:()=>true,bannerCandidates:()=>[ad],canShowPromo:()=>true,validBannerPixels:()=>true,testedBanner:()=>fail?Promise.reject(Error('media')):new Promise(r=>resolve=r),window:{TaskFlowAdsV50:{render:(...x)=>{calls.push(x);return true}}},bannerNode:(_,img)=>img,recordVisibleAd(){},console:{warn(){}},queueBanner(){}};
+ runInNewContext(src.slice(a,b),ctx);const job=ctx.displayBanner('slot');assert.deepEqual(calls[0],['slot',null,true]);resolve({complete:true});await job;assert.equal(calls[1][1].complete,true);
+ ctx.bannerStatus.clear();fail=true;calls.length=0;await ctx.displayBanner('slot');assert.equal(calls.length,2);assert.deepEqual(calls[1],['slot',null,true]);
+});

@@ -563,7 +563,8 @@ async function displayBanner(slot) {
   window.TaskFlowAdsV50.render(slot, null, canShowPromo('banner', slot));
   return;
  }
- if (!approved) window.TaskFlowAdsV50.render(slot, null, false);
+ // Preserve the existing local promotion while paid media is prepared.
+  if (!approved) window.TaskFlowAdsV50.render(slot, null, canShowPromo('banner', slot));
  bannerBusy.add(slot);
  try {
   for (const ad of candidates) {
@@ -583,6 +584,7 @@ async function displayBanner(slot) {
   window.TaskFlowAdsV50.render(slot, null, canShowPromo('banner', slot));
  } catch (error) {
   console.warn('TaskFlow ADS: no fue posible mostrar banner', slot, error);
+   if(recommendations.get(slot)===selected){bannerStatus.delete(slot);window.TaskFlowAdsV50.render(slot,null,canShowPromo('banner',slot));}
  } finally {
   bannerBusy.delete(slot);
   if (recommendations.get(slot) !== selected) queueBanner(slot);

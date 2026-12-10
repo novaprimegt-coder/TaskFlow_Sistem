@@ -562,7 +562,7 @@ function pruneAdLocalFiles(required=0){
     }
   }
 }
-async function fetchCompleteAdFile(src,type){
+async function fetchCompleteAdFile(src,type,maxWaitMs=35000){
   if(!/^https?:\/\//i.test(src)||typeof fetch!=='function'||typeof AbortController!=='function')return null;
   const key=type+'|'+src;
   pruneAdLocalFiles();
@@ -573,7 +573,7 @@ async function fetchCompleteAdFile(src,type){
   if(adLocalReserved+AD_LOCAL_FILE_LIMIT>AD_LOCAL_CACHE_LIMIT)return null;
   pruneAdLocalFiles(AD_LOCAL_FILE_LIMIT);
   adLocalReserved+=AD_LOCAL_FILE_LIMIT;
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),35000);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),maxWaitMs);
   const job=(async()=>{
     let reader;
     try{
@@ -617,6 +617,8 @@ function releaseAdObjectURL(node){
 // Prepare the actual video element once and reuse it on screen. No duplicate
 // downloads, no unbounded Blob cache, and no modification of the source file.
 const VIDEO_PRELOAD_LIMIT_MS = 45000;
+const VIDEO_BUFFER_GRACE_MS = 1200;
+const AD_PRELOAD_GRACE_MS = 2500;
 const VIDEO_RECOVERY_LIMIT_MS = 12000;
 function bufferedVideoSeconds(video) {
   const position = Number(video.currentTime) || 0;
@@ -650,13 +652,13 @@ function createAdVideo() {
 }
 function prepareAdVideo(creative) {
   const node=createAdVideo();
-  let done=false,accepted=false,interval=0,timeout=0,resolve,local=false;
+  let done=false,accepted=false,interval=0,timeout=0,softTimer=0,resolve,local=false,graceElapsed=false;
   const events=['loadedmetadata','loadeddata','progress','canplay','canplaythrough','durationchange'];
   const promise=new Promise(r=>{resolve=r});
   function finish(valid) {
     if(done)return;
     done=true;accepted=valid;
-    clearInterval(interval);clearTimeout(timeout);
+    clearInterval(interval);clearTimeout(timeout);clearTimeout(softTimer);
     for(const event of events)node.removeEventListener(event,check);
     node.removeEventListener('error',failed);
     if(!valid)disposeMedia(node);
@@ -667,14 +669,20 @@ function prepareAdVideo(creative) {
     if(!exactVideo(node)||(creative.mediaWidth&&node.videoWidth!==creative.mediaWidth)||
        (creative.mediaHeight&&node.videoHeight!==creative.mediaHeight)){finish(false);return}
     const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-    if(local?node.readyState>=3:videoBufferReady(node,videoStartBuffer(node,connection)))finish(true);
+    if(local?node.readyState>=3:videoBufferReady(node,videoStartBuffer(node,connection))){finish(true);return}
+    // Prefer a continuous reserve, but do not discard a valid playable video
+    // merely because WebView limits its progressive buffer.
+    if(node.readyState>=2){
+      if(graceElapsed){finish(true);return}
+      if(!softTimer)softTimer=setTimeout(()=>{softTimer=0;graceElapsed=true;check()},VIDEO_BUFFER_GRACE_MS);
+    }
   }
   function failed(){finish(false)}
   for(const event of events)node.addEventListener(event,check);
   node.addEventListener('error',failed);
   interval=setInterval(check,250);
   void (async()=>{
-    const blob=await fetchCompleteAdFile(creative.src,'video');
+    const blob=await fetchCompleteAdFile(creative.src,'video',AD_PRELOAD_GRACE_MS);
     if(done)return;
     local=Boolean(blob);
     timeout=setTimeout(failed,local?12000:VIDEO_PRELOAD_LIMIT_MS);
@@ -706,7 +714,7 @@ function prepareAdImage(creative,{banner=false}={}){
   function failed(){finish(false)}
   node.addEventListener('load',ready);node.addEventListener('error',failed);
   void (async()=>{
-    const blob=await fetchCompleteAdFile(creative.src,creative.type);
+    const blob=await fetchCompleteAdFile(creative.src,creative.type,AD_PRELOAD_GRACE_MS);
     if(finished)return;
     timeout=setTimeout(failed,blob?12000:30000);
     setLocalAdSource(node,blob,creative.src);
@@ -898,6 +906,7 @@ function createVerticalAd({placement, id, part}) {
     if(!visible || !playing) reportedVisible=false;
     if(video && visible && elapsed < HOLD_MS && stalledFor >= VIDEO_STALL_MS){
       const selected=playingCreative;
+      if(placement==='entry'){entrySponsoredShown=false;entryShown=false;}
       if(selected)document.dispatchEvent(new CustomEvent('taskflow:ad-media-rejected',{detail:{placement,src:selected.src}}));
       close(true);return;
     }
@@ -1012,6 +1021,7 @@ function createVerticalAd({placement, id, part}) {
     if (!media || (button.disabled && force !== true)) return false;
     const node = media;
     const wasPromo = showingPromo;
+    if(placement==='entry'&&rejectedSrc&&elapsed<HOLD_MS){entrySponsoredShown=false;entryShown=false;}
     media = null;
     playingCreative = null;
     stopVideoWatch?.();stopVideoWatch=null;videoRecovering=false;
@@ -1044,6 +1054,7 @@ function createVerticalAd({placement, id, part}) {
       preparedMedia?.cancel();preparedMedia=null;creative=next;
     }
     if(placement==='entry'&&creative&&!media&&!starting&&!preparedMedia&&!document.hidden&&promosEnabled&&canShowAds()&&!navigator.connection?.saveData)preparedMedia=prepareAdMedia(creative);
+    if(placement==='entry'&&creative&&!media)scheduleVerticalAds();
     return Boolean(creative);
   }
 
