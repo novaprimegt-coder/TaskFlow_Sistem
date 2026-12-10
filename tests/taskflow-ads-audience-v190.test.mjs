@@ -116,3 +116,45 @@ test("el catálogo se verifica por REST aunque el canal realtime parezca conecta
  assert.match(src,/visibilitychange', \(\) => \{[\s\S]*?void refresh\(true\)/);
  assert.match(src,/!verticalApi\('entry'\)\?\.hasShown\?\.\(\)/);
 });
+
+test("precarga exige reserva contigua de video y no solo el primer fotograma",()=>{
+ const src=read("taskflow-ads-runtime-v157.js");new Script(src);
+ const a=src.indexOf("function bufferedVideoSeconds("),b=src.indexOf("function createAdVideo(",a);
+ const ctx={};runInNewContext(src.slice(a,b),ctx);
+ const video={currentTime:0,duration:23.17,readyState:2,buffered:{length:1,start:()=>0,end:()=>.1}};
+ assert.equal(ctx.videoStartBuffer(video,{effectiveType:"3g"}),15);
+ assert.equal(ctx.videoStartBuffer(video,{effectiveType:"4g",downlink:5}),10);
+ assert.equal(ctx.videoBufferReady(video,10),false);
+ video.readyState=4;video.buffered.end=()=>10;
+ assert.equal(ctx.videoBufferReady(video,10),true);
+ assert.equal(ctx.videoBufferReady(video,15),false);
+ video.currentTime=8;assert.equal(ctx.bufferedVideoSeconds(video),2);
+ video.buffered={length:2,start:i=>i===0?0:12,end:i=>i===0?9:23};
+ assert.equal(ctx.bufferedVideoSeconds(video),1);
+ video.duration=10;assert.equal(ctx.videoStartBuffer(video,{saveData:true}),9.9);
+});
+test("el reproductor reutiliza la precarga y cancela al reemplazar o retirar el creativo",()=>{
+ const src=read("taskflow-ads-runtime-v157.js");
+ assert.match(src,/if\(creative\?\.type==='video'&&!media\)preparedVideo=prepareAdVideo\(creative\)/);
+ assert.match(src,/preparedVideo\|\|prepareAdVideo\(selected\)/);
+ assert.match(src,/preparedVideo\?\.cancel\(\);preparedVideo=null/);
+ assert.match(src,/VIDEO_PRELOAD_LIMIT_MS = 45000/);
+ assert.match(src,/if\(!valid\)disposeMedia\(node\)/);
+ assert.match(src,/onFailure:\(\)=>\{if\(media===node\)close\(true,selected\.src\)\}/);
+});
+test("una interrupción se recupera con reserva suficiente o termina sin bloquear la app",async()=>{
+ const src=read("taskflow-ads-runtime-v157.js");
+ const a=src.indexOf("function watchAdVideo("),b=src.indexOf("function releaseAdAudio(",a);
+ let now=0,poll,paused=0,played=0,failures=0,cleared=0,buffer=0,states=[];
+ const listeners=new Map(),document={hidden:false,addEventListener(){},removeEventListener(){}};
+ const video={currentTime:3,duration:24,readyState:2,ended:false,pause(){paused++},play(){played++;return Promise.resolve()},addEventListener(n,fn){listeners.set(n,fn)},removeEventListener(n){listeners.delete(n)}};
+ const ctx={performance:{now:()=>now},document,setInterval:fn=>(poll=fn,1),clearInterval:()=>cleared++,VIDEO_RECOVERY_LIMIT_MS:12000,videoBufferReady:(_,seconds)=>buffer>=seconds};
+ runInNewContext(src.slice(a,b),ctx);
+ ctx.watchAdVideo(video,{onRecovery:v=>states.push(v),onPlaying(){},onFailure:()=>failures++});
+ listeners.get("waiting")({type:"waiting"});assert.equal(paused,1);assert.deepEqual(states,[true]);
+ now=400;poll();await Promise.resolve();assert.equal(played,0);
+ buffer=4;now=800;poll();await new Promise(resolve=>setImmediate(resolve));assert.equal(played,1);
+ listeners.get("playing")({type:"playing"});assert.deepEqual(states,[true,false]);
+ buffer=0;now=1000;listeners.get("waiting")({type:"waiting"});assert.equal(paused,2);
+ now=13001;poll();assert.equal(failures,1);assert.equal(cleared,1);assert.equal(listeners.size,0);
+});
