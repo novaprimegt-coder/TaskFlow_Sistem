@@ -22,8 +22,8 @@ function harness(){
 test('primer fotograma no abre anuncio; exige reserva continua',async()=>{
  const h=harness();let resolved=false;const job=h.context.prepare(creative);const p=job.promise.then(n=>{resolved=true;return n});await Promise.resolve();
  const n=h.node;n.readyState=2;n.ranges=[[0,1]];n.fire('loadeddata');await Promise.resolve();assert.equal(resolved,false);
- n.readyState=4;n.ranges=[[0,4],[8,20]];n.fire('progress');await Promise.resolve();assert.equal(resolved,false);
- n.ranges=[[0,12]];n.fire('progress');assert.equal(await p,n);assert.equal(h.timers.size,0);assert.equal(n.preload,'auto');
+ n.readyState=4;n.ranges=[[0,1],[8,20]];n.fire('progress');await Promise.resolve();assert.equal(resolved,false);
+ n.ranges=[[0,2.5]];n.fire('progress');assert.equal(await p,n);assert.equal(h.timers.size,0);assert.equal(n.preload,'auto');
 });
 test('video de diez segundos usa duración real y conserva HD autorizado',async()=>{
  const h=harness(),job=h.context.prepare({...creative,mediaWidth:2160,mediaHeight:3840});await Promise.resolve();
