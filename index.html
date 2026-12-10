@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#030917">
 <meta name="referrer" content="no-referrer">
 <title>TaskFlow</title>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://vgjpzvkfzahziwzwwkbx.supabase.co" crossorigin>
 <link rel="stylesheet" href="./taskflow-onboarding-v161.css?v=215">
 <style>
 :root{color-scheme:dark}
@@ -72,7 +74,7 @@ const splash=document.getElementById('tfSplash');
 const splashFill=document.getElementById('tfSplashFill');
 const splashPct=document.getElementById('tfSplashPercent');
 const splashMeter=document.getElementById('tfSplashMeter');
-const SPLASH_MS=10000;
+// La pantalla conserva su diseño, pero el avance refleja los fragmentos reales.
 try {
  if (!window.TaskFlowPoliciesV161.isAccepted()) {
    splash.hidden=true;
@@ -87,15 +89,13 @@ try {
  return;
 }
 const introController=new AbortController();
-let splashStart=0;
-let splashDone=false,progressRaf=0;
-function showProgress(now){
+let splashDone=false,loadedParts=0,totalParts=1;
+function showProgress(){
  if(splashDone||!splash.isConnected)return;
- const value=Math.max(0,Math.min(100,Math.floor((now-splashStart)*100/SPLASH_MS)));
+ const value=Math.max(0,Math.min(100,Math.floor(loadedParts*100/totalParts)));
  if(splashFill)splashFill.style.transform='scaleX('+(value/100)+')';
  if(splashPct)splashPct.textContent=value+'%';
  if(splashMeter)splashMeter.setAttribute('aria-valuenow',String(value));
- if(value<100)progressRaf=requestAnimationFrame(showProgress);
 }
 const particleScript=document.getElementById('tfSplashParticleScript');
 const particleReady=!window.TaskFlowSplashParticles
@@ -111,44 +111,37 @@ const particleReady=!window.TaskFlowSplashParticles
    particleScript.addEventListener('error',finish,{once:true});
  })
  : Promise.resolve();
-const loadingClock=particleReady
+void particleReady
  .then(()=>window.TaskFlowSplashParticles?.(splash,introController.signal))
  .catch(()=>{})
  .then(()=>{
    if(introController.signal.aborted)return;
-   splashStart=performance.now();
    splash.dataset.phase='loading';
    splash.setAttribute('aria-label','Cargando TaskFlow');
    splashMeter.removeAttribute('aria-hidden');
-   showProgress(splashStart);
+   showProgress();
  });
 function endSplash(){
  introController.abort();
  try{window.TaskFlowMicroSlats&&window.TaskFlowMicroSlats.stop()}catch(_){}
  splashDone=true;
- if(progressRaf)cancelAnimationFrame(progressRaf);
  splash.hidden=true;
-}
-async function keepSplashExactlyTenSeconds(){
- const remaining=Math.max(0,SPLASH_MS-(performance.now()-splashStart));
- if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
- // Los temporizadores pueden retrasarse si la aplicación queda en segundo plano.
- // Nunca sustituir una app incompleta por una pantalla vacía.
 }
 
 const parts=["t57/runtime-00.txt","t57/runtime-01.txt","t57/runtime-02.txt","t57/runtime-03.txt","t57/runtime-04.txt","t57/runtime-05.txt","t57/runtime-06.txt","t57/runtime-07.txt","t57/runtime-08.txt","t57/runtime-09.txt","t57/runtime-19.txt","t57/runtime-20.txt","t57/runtime-21.txt","t57/runtime-22.txt","t57/runtime-23.txt","t57/runtime-24.txt"];
 try{
  // Limitar conexiones simultáneas evita saturar redes móviles y WebViews.
+ totalParts=parts.length;
  const texts=new Array(parts.length);
  let next=0;
  async function loadPart(p){
-   const version=p==='t57/runtime-00.txt'?'?v=177-aprendizaje-clics':/^t57\/runtime-0[012]\.txt$/.test(p)?'?v=63-no-splash-assets-20261106':p==='t57/runtime-06.txt'?'?v=173-perfil-editable-autenticacion-reg206':p==='t57/runtime-24.txt'?'?v=192-rutinas-reloj-cierre-age199-reg206-profile207-chromatic210-modals211-center-anime212-polish-visual214-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12':p==='t57/runtime-03.txt'?'?v=192-rutinas-inicio-cierre':p==='t57/runtime-19.txt'?'?v=195-iconos-precision-age199-avatar201-v202-profile207-discipline208-center209-location214-monitor215-alert216-registry-v1-ads-multi-placement-v12-3-late-delivery-v12-6-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12':p==='t57/runtime-09.txt'?'?v=158-vector-catalog-20261111':'?v=57-ads21-paypal6-dailyfix1';
+   const version=p==='t57/runtime-00.txt'?'?v=177-aprendizaje-clics':/^t57\/runtime-0[012]\.txt$/.test(p)?'?v=63-no-splash-assets-20261106':p==='t57/runtime-06.txt'?'?v=173-perfil-editable-autenticacion-reg206':p==='t57/runtime-24.txt'?'?v=192-rutinas-reloj-cierre-age199-reg206-profile207-chromatic210-modals211-center-anime212-polish-visual214-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-display-v12-13-fast-v12-14':p==='t57/runtime-03.txt'?'?v=192-rutinas-inicio-cierre':p==='t57/runtime-19.txt'?'?v=195-iconos-precision-age199-avatar201-v202-profile207-discipline208-center209-location214-monitor215-alert216-registry-v1-ads-multi-placement-v12-3-late-delivery-v12-6-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-display-v12-13-fast-v12-14':p==='t57/runtime-09.txt'?'?v=158-vector-catalog-20261111':'?v=57-ads21-paypal6-dailyfix1';
    const url='./'+p+version;
    for(let attempt=0;attempt<2;attempt++){
      const controller=new AbortController();
      const timeout=setTimeout(()=>controller.abort(),14000);
      try{
-       const response=await fetch(url,{cache:(p==='t57/runtime-24.txt'||p==='t57/runtime-19.txt'||p==='t57/runtime-06.txt')?'reload':'default',credentials:'same-origin',signal:controller.signal});
+       const response=await fetch(url,{cache:'default',credentials:'same-origin',signal:controller.signal});
        if(!response.ok)throw new Error('LOAD_'+response.status);
        const body=await response.text();
        if(!body||body.length<50)throw new Error('EMPTY_PART');
@@ -164,14 +157,13 @@ try{
      const i=next++;
      if(i>=parts.length)return;
      texts[i]=await loadPart(parts[i]);
+     loadedParts++;showProgress();
    }
  }
  await Promise.all(Array.from({length:Math.min(6,parts.length)},()=>worker()));
  const html=texts.join('');
  if(!html.toLowerCase().includes('<!doctype html>')||!html.includes('TF_T57')||!/<\/html>\s*$/i.test(html))throw new Error('INVALID');
- await loadingClock;
- await keepSplashExactlyTenSeconds();
- showProgress(splashStart+SPLASH_MS);
+ showProgress();
  endSplash();
  document.open();document.write(html);document.close();
 }catch(error){console.warn('TaskFlow: fallo de arranque',error&&error.message||error);endSplash();boot.hidden=false;boot.classList.add('error')}

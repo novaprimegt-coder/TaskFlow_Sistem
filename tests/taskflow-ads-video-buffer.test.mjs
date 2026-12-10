@@ -15,11 +15,11 @@ class FakeVideo {
 const creative={type:'video',src:'https://example.test/video.mp4',mediaWidth:1080,mediaHeight:1920};
 function harness(){
  let node,seq=0;const timers=new Map();
- const context={HTMLVideoElement:FakeVideo,document:{createElement(){return node=new FakeVideo()}},Image:class{},releaseAdAudio(){},navigator:{connection:{effectiveType:'4g'}},fetchCompleteAdFile:async()=>null,setLocalAdSource:(node,blob,src)=>{node.src=src},releaseAdObjectURL(){},setTimeout(fn){const id=++seq;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),setInterval(fn){const id=++seq;timers.set(id,fn);return id;},clearInterval:id=>timers.delete(id),WIDTH:1080,HEIGHT:1920,HOLD_MS:10000,VIDEO_MAX_SECONDS:180,VIDEO_TOLERANCE:.05};
+ const context={HTMLVideoElement:FakeVideo,document:{createElement(){return node=new FakeVideo()}},Image:class{},releaseAdAudio(){},navigator:{connection:{effectiveType:'4g'}},fetchCompleteAdFile:async()=>null,setLocalAdSource:(node,blob,src)=>{node.src=src},releaseAdObjectURL(){},setTimeout(fn,ms){const id=++seq;fn.delay=ms;timers.set(id,fn);return id;},clearTimeout:id=>timers.delete(id),setInterval(fn){const id=++seq;timers.set(id,fn);return id;},clearInterval:id=>timers.delete(id),WIDTH:1080,HEIGHT:1920,HOLD_MS:10000,VIDEO_MAX_SECONDS:180,VIDEO_TOLERANCE:.05};
  runInNewContext(extract('function exactImage','// Download complete public media once')+extract('const VIDEO_PRELOAD_LIMIT_MS','function prepareAdImage')+'\nthis.prepare=prepareAdVideo;',context);
- return {context,get node(){return node},timers};
+ return {context,get node(){return node},timers,runDelay(ms){const item=[...timers.entries()].find(([,f])=>f.delay===ms);assert.ok(item,'Missing timeout '+ms);timers.delete(item[0]);item[1]();}};
 }
-test('primer fotograma no abre anuncio; exige reserva continua',async()=>{
+test('primer fotograma prefiere reserva continua durante la espera acotada',async()=>{
  const h=harness();let resolved=false;const job=h.context.prepare(creative);const p=job.promise.then(n=>{resolved=true;return n});await Promise.resolve();
  const n=h.node;n.readyState=2;n.ranges=[[0,1]];n.fire('loadeddata');await Promise.resolve();assert.equal(resolved,false);
  n.readyState=4;n.ranges=[[0,4],[8,20]];n.fire('progress');await Promise.resolve();assert.equal(resolved,false);
@@ -43,14 +43,14 @@ test('contador solo avanza con video real; bloqueo prolongado libera interfaz',(
  const v=new FakeVideo();v.readyState=4;v.paused=false;
  let now=0,closed=0;const events=[];
  const c={media:v,HTMLVideoElement:FakeVideo,performance:{now:()=>now},document:{hidden:false,documentElement:{classList:{contains:()=>false}},dispatchEvent:e=>events.push(e)},permissionsOpen:()=>false,
- clearTimeout(){},setTimeout(){return 1},timer:0,clockActive:false,elapsed:0,lastTick:0,lastVideoTime:0,stalledFor:0,reportedVisible:false,showingPromo:false,HOLD_MS:10000,VIDEO_STALL_MS:8000,playingCreative:creative,placement:'entry',updateClock(){},close(){closed++;c.media=null},CustomEvent:class{constructor(type,opts){this.type=type;this.detail=opts.detail}}};
+ clearTimeout(){},setTimeout(){return 1},timer:0,clockActive:false,elapsed:0,lastTick:0,lastVideoTime:0,stalledFor:0,reportedVisible:false,showingPromo:false,HOLD_MS:10000,VIDEO_STALL_MS:8000,playingCreative:creative,placement:'entry',entrySponsoredShown:true,entryShown:true,updateClock(){},close(){closed++;c.media=null},CustomEvent:class{constructor(type,opts){this.type=type;this.detail=opts.detail}}};
  runInNewContext(extract('  function advanceClock()','  function fitMedia()')+'\nthis.tick=advanceClock;',c);
  c.tick();
  for(let i=0;i<10;i++){now+=100;v.currentTime+=.1;c.tick();}
  assert.ok(c.elapsed>=999&&c.elapsed<=1000.01);assert.equal(events.filter(e=>e.type==='taskflow:ads-media-visible').length,1);
  for(let i=0;i<20;i++){now+=100;c.tick();}assert.ok(c.elapsed<=1000.01);assert.equal(closed,0);
  v.currentTime+=.1;now+=100;c.tick();assert.equal(c.stalledFor,0);
- for(let i=0;i<81;i++){now+=100;c.tick();}assert.equal(closed,1);assert.equal(events.at(-1).type,'taskflow:ad-media-rejected');
+ for(let i=0;i<81;i++){now+=100;c.tick();}assert.equal(closed,1);assert.equal(events.at(-1).type,'taskflow:ad-media-rejected');assert.equal(c.entryShown,false);assert.equal(c.entrySponsoredShown,false);
 });
 test('impresión requiere medio realmente listo y video iniciado',()=>{
  const start=bridge.indexOf('function adMediaPlaying('),end=bridge.indexOf('function recordVisibleAd',start),c={};
@@ -60,4 +60,10 @@ test('impresión requiere medio realmente listo y video iniciado',()=>{
  assert.equal(c.check({tagName:'VIDEO',paused:false,ended:false,readyState:3,currentTime:2}),true);
  assert.equal(c.check({tagName:'IMG',complete:true,naturalWidth:1080}),true);
  assert.ok(read('index.html').includes('video-buffer-v12-9'));
+});
+
+test('WebView con reserva corta muestra un video válido tras la espera de 1.2 segundos',async()=>{
+ const h=harness(),job=h.context.prepare(creative);await Promise.resolve();const n=h.node;
+ n.readyState=2;n.ranges=[[0,.25]];n.fire('loadeddata');h.runDelay(1200);
+ assert.equal(await job.promise,n);assert.equal(h.timers.size,0);
 });

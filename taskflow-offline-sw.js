@@ -1,8 +1,8 @@
 /* TaskFlow: disponibilidad sin conexión. Solo se guardan archivos públicos,
    nunca respuestas privadas de Firebase, contraseñas ni datos de usuarios. */
 'use strict';
-const SHELL_CACHE='taskflow-offline-shell-t164-registro-v216-ads-video-v12-12';
-const RUNTIME_CACHE='taskflow-offline-runtime-t139-registro-v216-ads-video-v12-12';
+const SHELL_CACHE='taskflow-offline-shell-t164-registro-v216-ads-video-v12-14';
+const RUNTIME_CACHE='taskflow-offline-runtime-t139-registro-v216-ads-video-v12-14';
 const MEDIA_CACHE='taskflow-offline-media-v130104';
 const SDK_CACHE='taskflow-offline-sdk-firebase-12.18.0';
 const PREFIX='taskflow-offline-';
@@ -86,7 +86,7 @@ async function navigation(request){
  const fallback=await cache.match(keyFor('index.html'))||await cache.match(keyFor('./'));
  // En línea se actualiza el HTML. Sin red, se abre la copia completa local.
  const controller=new AbortController();
- const timeout=setTimeout(()=>controller.abort(),3500);
+ const timeout=setTimeout(()=>controller.abort(),fallback?1000:3500);
  try{
    const response=await fetch(request,{cache:'no-store',signal:controller.signal});
    if(response&&response.ok){
@@ -193,6 +193,9 @@ async function runtimeResource(request,url,event){
  const cache=await caches.open(RUNTIME_CACHE);
  const key=url.href;
  const exact=await cache.match(key);
+ // Solo fragmentos de la generación actual con URL exacta; no usar una
+ // generación anterior en lugar de una solicitud nueva en línea.
+ if(exact&&url.searchParams.has('v')&&request.cache!=='reload')return exact;
  const saved=exact||await previousRuntimeResource(url);
  const controller=new AbortController();
  // Si hay un fragmento verificado en caché, no esperar indefinidamente por la red.

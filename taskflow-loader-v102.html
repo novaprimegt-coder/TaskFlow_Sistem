@@ -69,27 +69,22 @@ body{min-height:100dvh}
   const msgEl=document.getElementById('msg');
   const detailEl=document.getElementById('detail');
   const retryEl=document.getElementById('retry');
-  // La pantalla oficial se presenta 10 segundos cuando se visita este cargador directamente.
-  // Si la aplicación principal inyecta este script, no existe splash y no hay segundo retraso.
-  const splash=document.getElementById('tfSplash'),SPLASH_MS=10000;
-  let splashStart=0;
-  let colorRaf=0,colorFinished=false;
-  function tickSplash(now){
+  // Carga real sin mínimo de tiempo en el cargador auxiliar.
+  const splash=document.getElementById('tfSplash');
+  let colorFinished=false,loadedParts=0;
+  function tickSplash(){
     if(!splash||colorFinished||!splash.isConnected)return;
-    const percent=Math.max(0,Math.min(100,Math.floor((now-splashStart)*100/SPLASH_MS)));
+    const percent=Math.max(0,Math.min(100,Math.floor(loadedParts*100/parts.length)));
     const fill=document.getElementById('tfSplashFill'),label=document.getElementById('tfSplashPercent'),meter=document.getElementById('tfSplashMeter');
     if(fill)fill.style.transform='scaleX('+(percent/100)+')';
     if(label)label.textContent=percent+'%';
     if(meter)meter.setAttribute('aria-valuenow',String(percent));
-    if(percent<100)colorRaf=requestAnimationFrame(tickSplash);
   }
-  async function waitForColorSplash(){
+  function finishColorSplash(){
     if(!splash)return;
-    const remaining=Math.max(0,SPLASH_MS-(performance.now()-splashStart));
-    if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
+    tickSplash();
     colorFinished=true;
     try{window.TaskFlowMicroSlats&&window.TaskFlowMicroSlats.stop()}catch(_){}
-    if(colorRaf)cancelAnimationFrame(colorRaf);
     splash.hidden=true;
   }
 
@@ -157,10 +152,9 @@ body>.tf-icon-sheet.tf-v102-detached-open .tf-icon-option-mark,body>.tf-icon-she
           splash.hidden=false;
         }
         colorFinished=false;
-        splashStart=performance.now();
-        colorRaf=requestAnimationFrame(tickSplash);
+        loadedParts=0;tickSplash();
       }
-      const responses=await Promise.all(parts.map(async name=>{const response=await fetch(base+name,{cache:'no-store',mode:'cors'});if(!response.ok)throw new Error('No se pudo obtener '+name+' ('+response.status+')');return (await response.text()).trim();}));
+      const responses=await Promise.all(parts.map(async name=>{const response=await fetch(base+name,{cache:'no-store',mode:'cors'});if(!response.ok)throw new Error('No se pudo obtener '+name+' ('+response.status+')');const body=(await response.text()).trim();loadedParts++;tickSplash();return body;}));
       const payload=responses.join('');
       if(payload.length!==expectedLength)throw new Error('Paquete incompleto: '+payload.length+' / '+expectedLength);
       msgEl.textContent='Verificando integridad…';
@@ -205,8 +199,8 @@ body>.tf-icon-sheet.tf-v102-detached-open .tf-icon-option-mark,body>.tf-icon-she
       html=html.replace(iconPortalCloseOld,iconPortalCloseNew).replace(iconPortalOpenOld,iconPortalOpenNew);
       if(html.includes('</head>'))html=html.replace('</head>',injectedStyle+cleanupScript+scrollBridgeScript+iconPortalGuard+'</head>');
       if(splash)html=html.replace('</body>', '<script>window.TaskFlowPoliciesV161?.install();<'+ '/script></body>');
-      await waitForColorSplash();document.open();document.write(html);document.close();
-    }catch(error){if(splash){colorFinished=true;try{window.TaskFlowMicroSlats&&window.TaskFlowMicroSlats.stop()}catch(_){}splash.hidden=true;if(colorRaf)cancelAnimationFrame(colorRaf)}console.error('TaskFlow boot error:',error);bootEl.classList.add('error');msgEl.textContent='No se pudo iniciar TaskFlow. Toca Reintentar.';detailEl.textContent=String(error&&error.message?error.message:error);retryEl.disabled=false;}
+      finishColorSplash();document.open();document.write(html);document.close();
+    }catch(error){if(splash){colorFinished=true;try{window.TaskFlowMicroSlats&&window.TaskFlowMicroSlats.stop()}catch(_){}splash.hidden=true;}console.error('TaskFlow boot error:',error);bootEl.classList.add('error');msgEl.textContent='No se pudo iniciar TaskFlow. Toca Reintentar.';detailEl.textContent=String(error&&error.message?error.message:error);retryEl.disabled=false;}
   }
   retryEl.addEventListener('click',boot);boot();
 })();
