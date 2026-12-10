@@ -459,14 +459,15 @@ const OBJECTIVE_CTA=Object.freeze({awareness:'Conocer la marca',traffic:'Visitar
 function ctaForObjective(c){return OBJECTIVE_CTA[c?.objective]||OBJECTIVE_CTA.awareness}
 function normalizeCampaign(c){
  if(!c||c.status!=='active'||c.approvalStatus!=='approved'||!dateEligible(c))return [];
- const placement=['banner','entry','interaction'].includes(c.placement)?c.placement:'';
- if(!placement||!Array.isArray(c.ads))return [];
+ if(!Array.isArray(c.ads))return [];
  const target={country:c.country,region:c.region,city:c.city,neighborhood:c.neighborhood,
   ageMin:Number(c.ageMin)||18,ageMax:Number(c.ageMax)||65,radius:Number(c.radius)||0};
  const interestTopics=Array.isArray(c.interestTopics)?c.interestTopics.filter(t=>typeof t==='string').slice(0,10).sort():[];
  const scopeRevision=JSON.stringify([target,interestTopics,c.start,c.end]);
  return c.ads.map(a=>{
    if(!a||typeof a!=='object')return null;
+   const placement=a.placement??c.placement;
+   if(!['banner','entry','interaction'].includes(placement))return null;
    const src=validHTTPS(a.src),destination=a.destination?validHTTPS(a.destination):'';
    const type=String(a.type||'image').toLowerCase();
    if(!src||!['image','gif','video'].includes(type))return null;
@@ -475,7 +476,7 @@ function normalizeCampaign(c){
    if(placement==='banner'&&!((width===1200&&height===180)||(width===2400&&height===360)))return null;
    if((placement==='entry'||placement==='interaction')&&!((width===1080&&height===1920)||(width===2160&&height===3840)))return null;
    if(type==='video'&&(!Number.isFinite(duration)||duration<9.95||duration>180.05))return null;
-   const renderRevision=JSON.stringify([scopeRevision,src,destination,type,width,height,duration,a.sound,c.objective]);
+   const renderRevision=JSON.stringify([scopeRevision,placement,src,destination,type,width,height,duration,a.sound,c.objective]);
    return {target,interestTopics,renderRevision,id:String(a.id||c.id).slice(0,140),campaignId:String(c.campaignId||c.id||'').slice(0,140),placement,type,src,destination,mediaWidth:width,mediaHeight:height,objective:c.objective||'awareness',ctaLabel:ctaForObjective(c),sound:type==='video'&&a.sound===true};
  }).filter(Boolean)
 }

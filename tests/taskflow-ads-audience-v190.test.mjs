@@ -77,3 +77,20 @@ test("Prioriza UUID nativo en navegadores compatibles",()=>{
  const known="a5b682d1-16bc-4949-98ff-2bc3ad1bb171";
  assert.equal(syntheticSession({randomUUID:()=>known}),known);
 });
+
+test("TaskFlow interpreta los tres formatos por creativo y conserva campañas históricas",()=>{
+ const bridge=read("taskflow-ads-bridge.js");
+ new Script(bridge);
+ const start=bridge.indexOf("function normalizeCampaign(c){"),end=bridge.indexOf("const bannerFailures",start);
+ const context={dateEligible:()=>true,validHTTPS:v=>v,ctaForObjective:()=>"Conocer la marca"};
+ runInNewContext(bridge.slice(start,end),context);
+ const c={id:"cmp1",campaignId:"cmp1",status:"active",approvalStatus:"approved",placement:"banner",ads:[
+  {id:"b",placement:"banner",type:"gif",src:"https://example.test/b.gif",width:1200,height:180},
+  {id:"e",placement:"entry",type:"video",src:"https://example.test/e.mp4",width:1080,height:1920,duration:10},
+  {id:"i",placement:"interaction",type:"image",src:"https://example.test/i.png",width:1080,height:1920},
+  {id:"bad",placement:"banner",type:"video",src:"https://example.test/bad.mp4",width:1080,height:1920,duration:10}
+ ]};
+ assert.equal(context.normalizeCampaign(c).map(a=>a.placement).join(","),"banner,entry,interaction");
+ assert.equal(context.normalizeCampaign({...c,ads:[{...c.ads[0],placement:undefined}]}).map(a=>a.placement).join(","),"banner");
+ assert.equal(context.normalizeCampaign({...c,ads:[{...c.ads[1],placement:"invalid"}]}).length,0);
+});
