@@ -19,7 +19,7 @@ function harness(){
  setInterval(fn){const id=++seq;timers.set(id,fn);return id;},clearInterval:id=>timers.delete(id),queueMicrotask,
  WIDTH:1080,HEIGHT:1920,HOLD_MS:10000,VIDEO_MAX_SECONDS:180,VIDEO_TOLERANCE:.05,VIDEO_BUFFER_SECONDS:12,VIDEO_BUFFER_GRACE_MS:1200,VIDEO_PREPARE_MS:26000};
  runInNewContext(extract('function exactImage','function releaseAdAudio')+'\nthis.load=loadMedia;this.ready=videoBufferReady;',context);
- return {context,get node(){return node},timers,runDelay(ms){const fn=[...timers.values()].find(f=>f.delay===ms);assert.ok(fn,'Missing timeout '+ms);fn();}};
+ return {context,get node(){return node},timers,runDelay(ms){const item=[...timers.entries()].find(([,f])=>f.delay===ms);assert.ok(item,'Missing timeout '+ms);timers.delete(item[0]);item[1]();}};
 }
 const creative={type:'video',src:'https://example.test/video.mp4',mediaWidth:1080,mediaHeight:1920};
 test('prefiere reserva continua sin bloquear indefinidamente el primer fotograma',async()=>{
@@ -74,7 +74,7 @@ test('ingreso abre el video validado aun si el navegador limita la reserva y con
  const h=harness();const opened=[],events=[];
  const c={creative,media:null,prepared:null,starting:false,placement:'entry',promosEnabled:true,promoReady:new Set(),window:{TaskFlowNoAds:{waitForStatus:async()=>{}}},document:{dispatchEvent:e=>events.push(e)},CustomEvent:class{constructor(type,opts){this.type=type;this.detail=opts.detail}},prepareVideo(selected){return {selected,promise:h.context.load(selected)}},loadMedia:h.context.load,disposeMedia(){},showMedia(node,selected){opened.push({node,selected});c.media=node}};
  runInNewContext(code+'\nthis.start=start;',c);
- const p=c.start(()=>true);await Promise.resolve();const n=h.node;assert.ok(n);
+ const p=c.start(()=>true);await new Promise(resolve=>setImmediate(resolve));const n=h.node;assert.ok(n);
  n.readyState=2;n.ranges=[[0,.5]];n.fire('loadeddata');h.runDelay(1200);
  assert.equal(await p,true);assert.equal(opened.length,1);assert.equal(opened[0].node,n);assert.equal(opened[0].selected,creative);assert.equal(events.length,0);
  assert.equal(await c.start(()=>true),false,'Sin diálogo duplicado');
@@ -82,5 +82,5 @@ test('ingreso abre el video validado aun si el navegador limita la reserva y con
  const q=[];let entryCalls=0,interactionCalls=0;
  const scheduler={entryShown:false,entrySponsoredShown:false,interactionArmed:true,showTimer:0,entry:{getCreative:()=>creative,isRunning:()=>false,start:async()=>{entryCalls++;return true},isSponsored:()=>true},interaction:{isOpen:()=>false,start:async()=>{interactionCalls++;return true}},canPresent:()=>true,choosing:()=>false,readCount:()=>10,REQUIRED_TAPS:10,setCount(){},promoReady:new Set(),setTimeout:fn=>{q.push(fn);return 1}};
  runInNewContext(selection+'\nthis.schedule=scheduleVerticalAds;',scheduler);
- scheduler.schedule();q.shift()();await Promise.resolve();await Promise.resolve();assert.equal(entryCalls,1);assert.equal(interactionCalls,0);assert.equal(scheduler.entrySponsoredShown,true);
+ scheduler.schedule();q.shift()();await new Promise(resolve=>setImmediate(resolve));assert.equal(entryCalls,1);assert.equal(interactionCalls,0);assert.equal(scheduler.entrySponsoredShown,true);
 });
