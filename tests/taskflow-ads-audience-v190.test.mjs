@@ -199,3 +199,43 @@ test("anuncio de ingreso: espera acotada y promoción local sin consumir campañ
  assert.match(src,/const available = \(\) => promosEnabled && !document\.hidden && !permissionsOpen\(\) && canShowAds\(\)/);
  assert.match(bridge,/else \{ updateAudience\(\); void connectLiveCatalog\(\); void refresh\(\); void refreshRecommendations\(\); \}/);
 });
+
+test("desconexión conserva únicamente el anuncio visible, aprobado y preparado de la misma cuenta",()=>{
+ const src=read("taskflow-ads-bridge.js");
+ const start=src.indexOf("function canPreserveOfflineVertical("),end=src.indexOf("function withdrawPreviousArea",start);
+ const ad={placement:"entry",campaignId:"c1",id:"a1",renderRevision:"rev"};
+ let permitted=true,account="u1",prepared=true,sponsored=true,closed=0,removed=0;
+ const api={isSponsored:()=>sponsored,canFinishOffline:()=>prepared,setCreative:()=>removed++,close:()=>closed++};
+ const ctx={navigator:{onLine:false},adsPermitted:()=>permitted,audienceState:"available",audienceKey:x=>x,signedInAccount:()=>account,audienceScope:"u1",catalog:[ad],adEligible:()=>true,
+  recommendations:new Map(),checkedSlots:new Set(),bannerStatus:new Map(),bannerSlots:()=>[],window:{},VERTICAL_PLACEMENTS:["entry"],verticalApi:()=>api,activeVerticalAds:{entry:ad}};
+ runInNewContext(src.slice(start,end),ctx);
+ assert.equal(ctx.canPreserveOfflineVertical("entry",api,ad),true);ctx.clearSelections(true);
+ assert.equal(ctx.activeVerticalAds.entry,ad);assert.equal(closed,0);assert.equal(removed,0);
+ for(const setting of ["account","permission","prepared","approval","online"]){
+  account="u1";permitted=true;prepared=true;ctx.catalog=[ad];ctx.navigator.onLine=false;
+  if(setting==="account")account="u2";
+  if(setting==="permission")permitted=false;
+  if(setting==="prepared")prepared=false;
+  if(setting==="approval")ctx.catalog=[];
+  if(setting==="online")ctx.navigator.onLine=true;
+  assert.equal(ctx.canPreserveOfflineVertical("entry",api,ad),false,setting);
+ }
+ account="u1";permitted=true;prepared=true;ctx.catalog=[ad];ctx.navigator.onLine=false;
+ ctx.clearSelections();assert.equal(ctx.activeVerticalAds.entry,null);assert.equal(closed,1);
+ assert.match(src,/clearSelections\(true\);\n lastError = 'Sin conexión'/);
+ assert.match(src,/if\(canPreserveOfflineVertical\(placement,api,active\)\)continue;/);
+});
+test("sin conexión se exige medio real y reserva suficiente; no se eligen anuncios nuevos",()=>{
+ const src=read("taskflow-ads-runtime-v157.js");
+ const a=src.indexOf("function canFinishOfflineMedia("),b=src.indexOf("function sponsorLink(",a);
+ class Video{}
+ const ctx={HTMLVideoElement:Video,HOLD_MS:10000,bufferedVideoSeconds:v=>v.reserve};
+ runInNewContext(src.slice(a,b),ctx);
+ const v=Object.assign(new Video(),{src:"https://example.test/a.webm",readyState:3,reserve:4});
+ assert.equal(ctx.canFinishOfflineMedia(v,0,false),false);
+ assert.equal(ctx.canFinishOfflineMedia(v,7000,false),true);
+ v.src="blob:test";assert.equal(ctx.canFinishOfflineMedia(v,0,false),true);
+ assert.equal(ctx.canFinishOfflineMedia(v,0,true),false);
+ assert.equal(ctx.canFinishOfflineMedia({tagName:"IMG",complete:true,naturalWidth:1080},0,false),true);
+ assert.equal(ctx.canFinishOfflineMedia({tagName:"IMG",complete:false,naturalWidth:1080},0,false),false);
+});

@@ -786,6 +786,15 @@ function playAdVideo(video, creative) {
   });
 }
 
+// Only an already open, decoded creative may finish after losing network.
+function canFinishOfflineMedia(node,elapsed,showingPromo){
+  if(!node||showingPromo)return false;
+  if(node instanceof HTMLVideoElement){
+    const remaining=Math.max(0,(HOLD_MS-elapsed)/1000);
+    return node.readyState>=2&&(String(node.src||'').startsWith('blob:')||remaining<=.15||bufferedVideoSeconds(node)+.15>=remaining);
+  }
+  return node.tagName==='IMG'&&node.complete&&node.naturalWidth>0;
+}
 function sponsorLink(url, label) {
   const link = document.createElement('a');
   link.href = url;
@@ -1050,6 +1059,7 @@ function createVerticalAd({placement, id, part}) {
   return {
     start, close, setCreative, isRunning: () => starting || Boolean(media),
     isOpen: () => Boolean(media), isSponsored: () => Boolean(media && !showingPromo),
+    canFinishOffline: () => canFinishOfflineMedia(media,elapsed,showingPromo),
     getCreative: () => creative && {...creative},
   };
 }
@@ -1129,13 +1139,13 @@ function scheduleVerticalAds() {
 window.TaskFlowEntryAdV56 = {
   spec: Object.freeze({...adSpec, displaySeconds: HOLD_MS / 1000, imageFormats: ['jpg','jpeg','png','webp','gif']}),
   setCreative: entry.setCreative, show: showEntry, close: entry.close,
-  getCreative: entry.getCreative, isRunning: entry.isRunning, isSponsored: entry.isSponsored, hasShown: () => entrySponsoredShown,
+  getCreative: entry.getCreative, isRunning: entry.isRunning, isSponsored: entry.isSponsored, canFinishOffline: entry.canFinishOffline, hasShown: () => entrySponsoredShown,
 };
 window.TaskFlowInteractionAdV57 = {
   spec: Object.freeze({...adSpec, requiredInteractions: REQUIRED_TAPS, minimumDisplaySeconds: HOLD_MS / 1000,
     imageFormats: ['jpg','jpeg','png','webp'], gifFormat: 'gif'}),
   setCreative: interaction.setCreative, show: showInteraction, close: interaction.close,
-  getCreative: interaction.getCreative, isRunning: interaction.isRunning, isSponsored: interaction.isSponsored,
+  getCreative: interaction.getCreative, isRunning: interaction.isRunning, isSponsored: interaction.isSponsored, canFinishOffline: interaction.canFinishOffline,
   getCount: readCount, resetCount: () => setCount(0), captureTap,
 };
 

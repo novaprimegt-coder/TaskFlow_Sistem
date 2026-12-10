@@ -169,13 +169,21 @@ const audienceKey = account => account ? account : '';
 const audienceIsCurrent = () => adsPermitted() && navigator.onLine !== false && audienceState === 'available' &&
  audienceKey(signedInAccount(), sectionTopic()) === audienceScope;
 
-function clearSelections() {
+// Never select new paid ads offline. Only finish the same already approved,
+ // buffered vertical creative, without bypassing age, account or no-ads rules.
+function canPreserveOfflineVertical(placement,api,active){
+ return navigator.onLine===false&&adsPermitted()&&audienceState==='available'&&
+  audienceKey(signedInAccount())===audienceScope&&Boolean(active)&&api?.isSponsored?.()===true&&api?.canFinishOffline?.()===true&&
+  catalog.some(ad=>ad.placement===placement&&ad.campaignId===active.campaignId&&ad.id===active.id&&ad.renderRevision===active.renderRevision&&adEligible(ad));
+}
+function clearSelections(preservePlaying=false) {
  recommendations.clear();
  checkedSlots.clear();
  bannerStatus.clear();
  for (const slot of bannerSlots()) window.TaskFlowAdsV50?.render?.(slot, null, false);
  for (const placement of VERTICAL_PLACEMENTS) {
   const api = verticalApi(placement);
+  if(preservePlaying&&canPreserveOfflineVertical(placement,api,activeVerticalAds[placement]))continue;
   activeVerticalAds[placement] = null;
   api?.setCreative(null);
   if (api?.isSponsored?.()) api.close(true);
@@ -604,6 +612,7 @@ function apply() {
  for (const placement of VERTICAL_PLACEMENTS) {
   const api = verticalApi(placement);
   const active = activeVerticalAds[placement];
+  if(canPreserveOfflineVertical(placement,api,active))continue;
   if (active && (!audienceIsCurrent() || !catalog.some(ad => ad.placement === placement &&
       ad.campaignId === active.campaignId && ad.id === active.id && ad.renderRevision === active.renderRevision && adEligible(ad)))) {
    activeVerticalAds[placement] = null;
@@ -907,7 +916,7 @@ window.addEventListener('pageshow', () => {
 window.addEventListener('online', () => { updateAudience(); void connectLiveCatalog(); void refresh(); void recoverOwnedAds(); }, {passive: true});
 window.addEventListener('offline', () => {
  stopLiveCatalog();
- clearSelections();
+ clearSelections(true);
  lastError = 'Sin conexión';
  applyWhenReady();
 }, {passive: true});
