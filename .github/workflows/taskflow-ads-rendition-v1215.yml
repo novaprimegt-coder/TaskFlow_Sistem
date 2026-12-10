@@ -12,7 +12,12 @@ jobs:
     timeout-minutes: 12
     steps:
       - name: Prepare encoder
-        run: sudo apt-get install -y --no-install-recommends ffmpeg jq
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg jq
+          fi
+          ffmpeg -version | head -n 1
       - name: Encode and verify approved campaign
         shell: bash
         run: |
