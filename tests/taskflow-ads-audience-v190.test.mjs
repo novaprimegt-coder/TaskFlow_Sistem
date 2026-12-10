@@ -285,3 +285,26 @@ test("ingreso usa medio nativo directo sin esperar descarga completa ni alterar 
  assert.match(index,/link.rel='preconnect'/);
  assert.match(index,/const SPLASH_MS=10000/);
 });
+
+test("imagen o GIF de ingreso empieza la carga sin esperar el descargador completo",async()=>{
+ const src=read("taskflow-ads-runtime-v157.js");
+ const a=src.indexOf("function prepareAdImage("),b=src.indexOf("function prepareAdMedia(",a);
+ let completeDownloads=0,node;
+ class FakeImage{
+  constructor(){node=this;this.events=new Map();this.style={};this.dataset={};this.complete=false;this.naturalWidth=1080;this.naturalHeight=1920}
+  addEventListener(n,f){this.events.set(n,f)}
+  removeEventListener(n){this.events.delete(n)}
+  async decode(){}
+ }
+ const context={Image:FakeImage,exactImage:()=>true,pruneAdLocalFiles(){},adLocalFiles:new Map(),fetchCompleteAdFile:()=>{completeDownloads++;return new Promise(()=>{})},setLocalAdSource:(n,b,s)=>{n.src=s},setTimeout:()=>1,clearTimeout(){},queueMicrotask,disposeMedia(){},releaseAdObjectURL(){}};
+ runInNewContext(src.slice(a,b),context);
+ for(const type of ["image","gif"]){
+  const job=context.prepareAdImage({type,src:"https://example.test/"+type,mediaWidth:1080,mediaHeight:1920},{fastEntry:true});
+  assert.equal(node.src,"https://example.test/"+type);
+  node.complete=true;await node.events.get("load")();
+  assert.equal(await job.promise,node);
+ }
+ assert.equal(completeDownloads,0);
+ const other=context.prepareAdImage({type:"image",src:"https://example.test/other",mediaWidth:1080,mediaHeight:1920});
+ assert.equal(completeDownloads,1);other.cancel();assert.equal(await other.promise,null);
+});
