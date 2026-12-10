@@ -28,11 +28,12 @@ try{
  await cdp.send('Network.enable');
  await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:250,downloadThroughput:128000,uploadThroughput:32000,connectionType:'cellular3g'});
  const source=runtime.slice(runtime.indexOf('const WIDTH = 1080;'),runtime.indexOf('function sponsorLink('));
- await page.addScriptTag({content:'window.TaskFlowAdsV50={};'+source+';window.qa={prepareAdVideo,prepareAdImage,bufferedVideoSeconds,watchAdVideo,disposeMedia};'});
+ await page.addScriptTag({content:'window.TaskFlowAdsV50={};'+source+';window.qa={prepareAdVideo,prepareAdImage,bufferedVideoSeconds,watchAdVideo,disposeMedia,canFinishOfflineMedia};'});
  const ready=await page.evaluate(async()=>{
   const node=await qa.prepareAdVideo({src:location.origin+'/video.webm',mediaWidth:1080,mediaHeight:1920,type:'video'}).promise;
   if(!node)return {ready:false};
   window.qaNode=node;
+  if(!qa.canFinishOfflineMedia(node,0,false))throw Error('Prepared video cannot finish offline');
   const gifs=await Promise.all([1,2].map(()=>qa.prepareAdImage({src:location.origin+'/banner.gif',type:'gif',mediaWidth:1200,mediaHeight:180},{banner:true}).promise));
   const png=await qa.prepareAdImage({src:location.origin+'/vertical.png',type:'image',mediaWidth:1080,mediaHeight:1920}).promise;
   window.qaImages=[...gifs,png];
