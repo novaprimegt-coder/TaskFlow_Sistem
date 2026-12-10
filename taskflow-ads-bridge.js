@@ -146,7 +146,7 @@ function settleUnavailable() {
 
 const LEGACY_TYPES=Object.freeze(['banner','interstitial','native_profile','native_menu','in_chat','rewarded_video']);
 let config={enabled:true,adminUrl:null,refreshMs:10000};
-let catalog=[],rawCampaigns=[],lastRefresh=0,refreshTimer=0,refreshing=null,lastError='';
+let catalog=[],rawCampaigns=[],lastRefresh=0,lastServerCheck=0,refreshTimer=0,refreshing=null,lastError='';
 let refreshEpoch=-1,followUpRefresh=false;
 let slotObserver=null,slotUpdateQueued=false;
 let selectedTopic = '';
@@ -666,7 +666,7 @@ function observeSlots(){
 function finishVertical(placement, rejectedSrc) {
  const ad = activeVerticalAds[placement];
  if (!ad) {
-  if (!rejectedSrc && placement === 'interaction' && adsPermitted()) void refreshRecommendations();
+  if (!rejectedSrc && adsPermitted() && (placement === 'interaction' || !verticalApi('entry')?.hasShown?.())) {void refreshRecommendations();applyWhenReady()}
   return;
  }
  if (rejectedSrc && ad.src !== rejectedSrc) return;
@@ -829,7 +829,7 @@ async function fetchCatalog(epoch){
 async function refresh(confirmServer=false){
  if(config.enabled&&!adsPermitted())return false;
  if(!config.enabled){stopLiveCatalog();catalog=[];rawCampaigns=[];catalogSignature='';clearSelections();applyWhenReady();return false}
- if(liveConnected&&!confirmServer){rebuildCatalog();return true}
+ if(liveConnected&&!confirmServer&&Date.now()-lastServerCheck<30000){rebuildCatalog();return true}
  const epoch=liveSerial;
  if(refreshing&&refreshEpoch===epoch){
   if(confirmServer)followUpRefresh=true;
@@ -837,6 +837,7 @@ async function refresh(confirmServer=false){
  }
  refreshEpoch=epoch;
  followUpRefresh=false;
+ lastServerCheck=Date.now();
  const request=fetchCatalog(epoch).catch(error=>{
   if(epoch===liveSerial&&!liveConnected&&adsPermitted()){
    lastError=String(error?.message||'No se pudo consultar el catálogo').slice(0,120);
@@ -914,8 +915,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else boot();
 window.addEventListener('pageshow', () => {
  updateAudience();
- if (Date.now() - lastRefresh > 8000) void refresh();
- else applyWhenReady();
+ void refresh(true);
  void connectLiveCatalog();
  void recoverOwnedAds();
 }, {passive: true});
@@ -953,7 +953,7 @@ document.addEventListener('visibilitychange', () => {
  if (document.hidden) return;
  updateAudience();
  void connectLiveCatalog();
- if (Date.now() - lastRefresh > 8000) void refresh();
+ void refresh(true);
 });
 setInterval(withdrawPreviousArea, 60000);
 // Aviso local entre los dos sistemas; no incluye datos de personas ni campañas.

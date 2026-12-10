@@ -94,3 +94,25 @@ test("TaskFlow interpreta los tres formatos por creativo y conserva campañas hi
  assert.equal(context.normalizeCampaign({...c,ads:[{...c.ads[0],placement:undefined}]}).map(a=>a.placement).join(","),"banner");
  assert.equal(context.normalizeCampaign({...c,ads:[{...c.ads[1],placement:"invalid"}]}).length,0);
 });
+
+test("la promoción local no consume la oportunidad del anuncio patrocinado de inicio",async()=>{
+ const src=read("taskflow-ads-runtime-v157.js");
+ new Script(src);
+ const start=src.indexOf("const entryOpportunity ="),end=src.indexOf("async function showInteraction()",start);
+ assert.ok(start>=0&&end>start);
+ let creative=null,sponsored=false;
+ const context={entryShown:false,entrySponsoredShown:false,entry:{getCreative:()=>creative,start:async can=>can(),isSponsored:()=>sponsored},interaction:{isOpen:()=>false},canPresent:()=>true,choosing:()=>false};
+ runInNewContext(src.slice(start,end),context);
+ assert.equal(await context.showEntry(),true);assert.equal(context.entryShown,true);assert.equal(context.entrySponsoredShown,false);
+ assert.equal(await context.showEntry(),false);
+ creative={src:"https://example.test/ad.jpg"};sponsored=true;
+ assert.equal(await context.showEntry(),true);assert.equal(context.entrySponsoredShown,true);
+ assert.equal(await context.showEntry(),false);
+});
+test("el catálogo se verifica por REST aunque el canal realtime parezca conectado",()=>{
+ const src=read("taskflow-ads-bridge.js");new Script(src);
+ assert.match(src,/Date\.now\(\)-lastServerCheck<30000/);
+ assert.match(src,/lastServerCheck=Date\.now\(\)/);
+ assert.match(src,/visibilitychange', \(\) => \{[\s\S]*?void refresh\(true\)/);
+ assert.match(src,/!verticalApi\('entry'\)\?\.hasShown\?\.\(\)/);
+});
