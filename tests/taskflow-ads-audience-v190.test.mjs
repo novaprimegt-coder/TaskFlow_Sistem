@@ -177,25 +177,23 @@ test("caché multimedia completa, acotada, compartida y sin alterar originales",
  assert.match(read("taskflow-ads-bridge.js"),/TaskFlowAdsV50\.prepareBanner\(ad\)/);
 });
 
-test("prioridad del anuncio patrocinado durante la espera y promoción interna",()=>{
+test("V12.20: ingreso sin promoción de relleno; interacción no queda bloqueada",()=>{
  const src=read("taskflow-ads-runtime-v157.js"),bridge=read("taskflow-ads-bridge.js");
  new Script(src);new Script(bridge);
- const start=src.indexOf("let entryFallbackAt"),end=src.indexOf("function armEntryFallback",start);
+ const start=src.indexOf("let entryInventoryPending=true"),end=src.indexOf("let showTimer",start);
  let scheduled=0;
- const ctx={Date,ENTRY_AD_GRACE_MS:0,entryShown:false,window:{TaskFlowAdsV50:{}},scheduleVerticalAds:()=>scheduled++};
- runInNewContext(src.slice(start,end)+"\nthis.due=entryFallbackDue;",ctx);
- assert.equal(ctx.due(),true);
- ctx.setEntryInventoryPending(true);assert.equal(ctx.due(),true);
- ctx.setEntryInventoryPending(false);assert.equal(ctx.due(),true);assert.equal(scheduled,1);
+ const ctx={window:{TaskFlowAdsV50:{}},scheduleVerticalAds:()=>scheduled++};
+ runInNewContext(src.slice(start,end)+"\nthis.pending=()=>entryInventoryPending;",ctx);
+ assert.equal(ctx.pending(),true);
+ ctx.setEntryInventoryPending(false);assert.equal(ctx.pending(),false);assert.equal(scheduled,1);
+ assert.match(src,/placement !== 'entry' && promosEnabled/);
  assert.match(src,/const node=await pending.promise/);
- assert.match(src,/const ENTRY_AD_GRACE_MS = 0;/);
- assert.doesNotMatch(src,/waitForEntryCreative/);
- assert.match(src,/node&&media&&showingPromo&&!starting&&canShowAds\(\)&&!document.hidden\)close\(true\)/);
- assert.match(src,/detail:\{promo:wasPromo\}/);
- assert.match(bridge,/placement==='entry' && event.detail\?\.promo && activeVerticalAds.entry\)\{applyWhenReady\(\);return;\}/);
- assert.match(bridge,/api\?\.isPromo\?\.\(\)/);
- assert.match(bridge,/setEntryInventoryPending\?\.\(eligible&&!selectionChecked\)/);
- assert.match(bridge,/setTimeout\(\(\)=>\{verticalFailures.delete\(rejectedSrc\)/);
+ assert.match(src,/const entryOpportunity = \(\) => !entryShown && !!entry.getCreative/);
+ assert.match(src,/entryShown \|\| !entryInventoryPending/);
+ assert.doesNotMatch(src,/entryFallbackDue|ENTRY_AD_GRACE_MS/);
+ assert.match(bridge,/recentCreativeKeys:rotationHints/);
+ assert.match(bridge,/rememberVisibleCreative\(ad,slot\)/);
+ assert.match(bridge,/setPromoReady\('entry',false\)/);
 });
 test("desconexión conserva únicamente el anuncio visible, aprobado y preparado de la misma cuenta",()=>{
  const src=read("taskflow-ads-bridge.js");

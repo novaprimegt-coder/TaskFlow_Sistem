@@ -510,7 +510,6 @@ const VIDEO_MAX_SECONDS = 180;
 const VIDEO_TOLERANCE = .05;
 const REQUIRED_TAPS = 10;
 const VIDEO_STALL_MS = 8000;
-const ENTRY_AD_GRACE_MS = 0;
 const COUNT_KEY = 'taskflow_interaction_ad_count_v160';
 
 function adUrl(value, destination = false) {
@@ -1019,7 +1018,7 @@ function createVerticalAd({placement, id, part}) {
   }
 
   async function start(canStart) {
-    const allowPromo = () => promosEnabled && (promoReady.has(placement) || (placement === 'entry' && entryFallbackDue()));
+    const allowPromo = () => placement !== 'entry' && promosEnabled && promoReady.has(placement);
     if (starting || media || (!creative && !allowPromo()) || !canStart()) return false;
     starting = true;
     try {
@@ -1035,26 +1034,7 @@ function createVerticalAd({placement, id, part}) {
       }
       const pending=preparedMedia||prepareAdMedia(selected);
       preparedMedia=pending;
-      // Si el creativo pagado está listo, tiene prioridad. Si todavía se
-      // está descargando, mostrar la promoción local existente sin contabilizarla.
-      if(placement==='entry'&&!entryShown&&allowPromo()){
-        let ready=false;
-        void pending.promise.then(()=>{ready=true},()=>{ready=true});
-        await Promise.resolve();
-        if(creative!==selected||!canStart())return false;
-        if(!ready){
-          showMedia(promoLink(placement),{promo:true,ctaLabel:'Crear campaña'});
-          void pending.promise.then(node=>{
-            if(preparedMedia!==pending||creative!==selected)return;
-            if(!node){
-              preparedMedia=null;creative=null;
-              document.dispatchEvent(new CustomEvent('taskflow:ad-media-rejected',{detail:{placement,src:selected.src}}));
-            }else if(media&&showingPromo&&!starting&&canShowAds()&&!document.hidden)close(true);
-            else if(!media)scheduleVerticalAds();
-          });
-          return true;
-        }
-      }
+      // El ingreso espera exclusivamente el creativo patrocinado autorizado.
       const node=await pending.promise;
       if(preparedMedia===pending)preparedMedia=null;
       if (creative !== selected || !canStart()) {
@@ -1113,15 +1093,11 @@ function createVerticalAd({placement, id, part}) {
     if(JSON.stringify(next)!==JSON.stringify(creative)){
       preparedMedia?.cancel();preparedMedia=null;creative=next;
     }
-    if(placement==='entry'&&creative&&(!media||showingPromo)&&!starting&&!preparedMedia&&!document.hidden&&promosEnabled&&canShowAds()){
+    if(placement==='entry'&&creative&&!media&&!starting&&!preparedMedia&&!document.hidden&&promosEnabled&&canShowAds()){
       const selected=creative,pending=prepareAdMedia(selected);
       preparedMedia=pending;
-      // A late paid selection may arrive while the house promo is already
-      // visible. Prepare it in parallel and close only that promo when ready.
-      void pending.promise.then(node=>{
-        if(preparedMedia!==pending||creative!==selected)return;
-        if(node&&media&&showingPromo&&!starting&&canShowAds()&&!document.hidden)close(true);
-        else if(!media)scheduleVerticalAds();
+      void pending.promise.then(()=>{
+        if(preparedMedia===pending&&creative===selected&&!media)scheduleVerticalAds();
       });
     }
     return Boolean(creative);
@@ -1154,19 +1130,13 @@ const adSpec = {
 };
 
 let entryShown = false, entrySponsoredShown = false;
-let entryFallbackAt = Date.now()+ENTRY_AD_GRACE_MS, entryFallbackTimer = 0;
-let entryInventoryPending=false;
-// La promoción local cubre la espera; la selección comercial sigue autorizada por el servidor.
-const entryFallbackDue = () => !entryShown && Date.now() >= entryFallbackAt;
+// No se presenta una promoción de relleno durante el ingreso.
+let entryInventoryPending=true;
 function setEntryInventoryPending(value){
   entryInventoryPending=Boolean(value);
   if(!entryInventoryPending)scheduleVerticalAds();
 }
 window.TaskFlowAdsV50.setEntryInventoryPending=setEntryInventoryPending;
-function armEntryFallback(){
-  clearTimeout(entryFallbackTimer);
-  entryFallbackTimer=setTimeout(scheduleVerticalAds,Math.max(0,entryFallbackAt-Date.now()));
-}
 let showTimer = 0;
 let clickCount = 0;
 function readCount() {
@@ -1184,6 +1154,7 @@ let interactionArmed = readCount() === REQUIRED_TAPS;
 
 const promoReady = new Set();
 function setPromoReady(placement, ready) {
+  if (placement === 'entry') return;
   if (ready) {
     promoReady.add(placement);
     scheduleVerticalAds();
@@ -1194,7 +1165,7 @@ const available = () => promosEnabled && !document.hidden && !permissionsOpen() 
 const canPresent = () => available() && !document.documentElement.classList.contains('tf-paypal-noads-checking');
 const choosing = () => window.TaskFlowSelectsV159?.isOpen() ||
   Boolean(document.querySelector('.tf-icon-picker.open,.tf-icon-sheet.tf-v102-detached-open'));
-const entryOpportunity = () => !entryShown || (!entrySponsoredShown && !!entry.getCreative());
+const entryOpportunity = () => !entryShown && !!entry.getCreative();
 const canEnter = () => entryOpportunity() && canPresent() && !choosing() && !interaction.isOpen();
 async function showEntry() {
   if (!await entry.start(canEnter)) return false;
@@ -1203,7 +1174,7 @@ async function showEntry() {
   return true;
 }
 async function showInteraction() {
-  const canShow = () => interactionArmed && canPresent() && !choosing() && !entry.isRunning() && entryShown;
+  const canShow = () => interactionArmed && canPresent() && !choosing() && !entry.isRunning() && (entryShown || !entryInventoryPending);
   if (readCount() < REQUIRED_TAPS || !await interaction.start(canShow)) return false;
   interactionArmed = false;
   setCount(0);
@@ -1214,9 +1185,9 @@ function scheduleVerticalAds() {
   // Esperar a que termine la acción del toque antes de presentar el diálogo.
   showTimer = setTimeout(() => {
     showTimer = 0;
-    if (entryOpportunity() && (entry.getCreative() || (!entryShown && (promoReady.has('entry') || entryFallbackDue())))) {
+    if (entryOpportunity()) {
       if(!entry.isRunning())void showEntry();
-    } else if (interactionArmed) void showInteraction();
+    } else if (interactionArmed && (entryShown || !entryInventoryPending)) void showInteraction();
   }, 0);
 }
 
@@ -1257,8 +1228,7 @@ new MutationObserver(scheduleVerticalAds).observe(document.documentElement, {
 window.addEventListener('pageshow', event => {
   if (event.persisted && !entry.isOpen()) {
     entryShown = false;entrySponsoredShown=false;
-    entryFallbackAt=Date.now()+ENTRY_AD_GRACE_MS;armEntryFallback();
-    setPromoReady('entry', false);
+    entryInventoryPending=true;
     document.dispatchEvent(new Event('taskflow:entry-ad-reentered'));
   }
   scheduleVerticalAds();
@@ -1271,9 +1241,10 @@ addStyle('tfVerticalAdsV159Style', VERTICAL_CSS);
 setTimeout(() => {
   if (window.TaskFlowADS || !promosEnabled || !canShowAds()) return;
   for (const id of BANNER_IDS) renderBanner(id, null);
-  for (const placement of ['entry', 'interaction']) setPromoReady(placement, true);
+  setEntryInventoryPending(false);
+  setPromoReady('interaction', true);
 }, 15000);
-armEntryFallback();scheduleVerticalAds();
+scheduleVerticalAds();
 mountBanners();
 const layout = new MutationObserver(queueMount);
 for (const selector of ['.wrap', '#sideMenu', '#windowContainer', '#windowContent']) {
