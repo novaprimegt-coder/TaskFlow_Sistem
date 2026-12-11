@@ -60,7 +60,7 @@ const completedSelections = new Set();
 const checkedSlots = new Set();
 // Solo referencias de creativos públicos realmente vistos; historial local limitado a 24 h.
 const rotationMemory=new Map();
-const ROTATION_MAX=16,ROTATION_TTL=86400000;
+const ROTATION_MAX=64,ROTATION_TTL=86400000;
 function publicCreativeKey(campaignId,adId){
  return /^[A-Za-z0-9_-]{3,128}$/.test(String(campaignId||''))&&/^[A-Za-z0-9_-]{3,128}$/.test(String(adId||''))?campaignId+'|'+adId:'';
 }
@@ -73,15 +73,48 @@ function readRotation(account,placement){
  if(!row||!Array.isArray(row.keys)||!Number.isFinite(row.at)||Date.now()-row.at>=ROTATION_TTL||row.at>Date.now())return [];
  return [...new Set(row.keys.filter(x=>typeof x==='string'&&/^[A-Za-z0-9_-]{3,128}\|[A-Za-z0-9_-]{3,128}$/.test(x)))].slice(0,ROTATION_MAX);
 }
+// Guardar solo la última referencia por espacio, separada de las métricas de facturación.
+function lastCreativeKey(account,slot){
+ if(!account)return '';
+ const key=rotationStorageKey(account,'last:'+slot);
+ const memory=rotationMemory.get(key);
+ let value=memory?.last||'';
+ if(!value)try{value=localStorage.getItem(key)||''}catch(_){}
+ return /^[A-Za-z0-9_-]{3,128}\|[A-Za-z0-9_-]{3,128}$/.test(value)?value:'';
+}
+function writeLastCreative(account,slot,creative){
+ const key=rotationStorageKey(account,'last:'+slot);
+ rotationMemory.set(key,{last:creative});
+ try{localStorage.setItem(key,creative)}catch(_){}
+}
+function rotationExclusions(account,placement,slot){
+ const keys=[lastCreativeKey(account,slot),lastCreativeKey(account,placement)];
+ for(const [other,ad] of recommendations){
+  if(other===slot||ad.expiresAt<=Date.now()||completedSelections.has(ad.selectionToken))continue;
+  const otherPlacement=VERTICAL_PLACEMENTS.includes(other)?other:'banner';
+  if(otherPlacement===placement)keys.push(publicCreativeKey(ad.campaignId,ad.adId));
+ }
+ return [...new Set(keys.filter(Boolean))].slice(0,12);
+}
+function rotationRequest(placement,slot,sessionId,account){
+ const payload={placement,slot,sessionId,audienceVersion:2,excludedCreativeKeys:rotationExclusions(account,placement,slot),recentCreativeKeys:[]};
+ for(const key of rotationHints(account,placement,slot)){
+  payload.recentCreativeKeys.push(key);
+  if(JSON.stringify(payload).length>2900){payload.recentCreativeKeys.pop();break;}
+ }
+ return payload;
+}
 function rememberVisibleCreative(ad,slot){
  if(!audienceIsCurrent())return;
  const account=signedInAccount(),placement=VERTICAL_PLACEMENTS.includes(slot)?slot:'banner';
  const creative=publicCreativeKey(ad.campaignId,ad.id);
  if(!account||!creative)return;
+ writeLastCreative(account,slot,creative);
+ writeLastCreative(account,placement,creative);
  const key=rotationStorageKey(account,placement);
  const row={at:Date.now(),keys:[creative,...readRotation(account,placement).filter(x=>x!==creative)].slice(0,ROTATION_MAX)};
  rotationMemory.set(key,row);
- if(rotationMemory.size>12)rotationMemory.delete(rotationMemory.keys().next().value);
+ if(rotationMemory.size>64)rotationMemory.delete(rotationMemory.keys().next().value);
  try{localStorage.setItem(key,JSON.stringify(row))}catch(_){}
 }
 function rotationHints(account,placement,slot){
@@ -144,6 +177,7 @@ async function loadRecommendations() {
   if (!candidates.length) return;
   const previous = recommendations.get(slot);
   if (previous && previous.expiresAt > Date.now() && !completedSelections.has(previous.selectionToken)) return;
+  const payload=rotationRequest(placement,slot,sessionId,scope);
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 6500);
   let selected = null;
@@ -151,12 +185,14 @@ async function loadRecommendations() {
    const response = await fetch(SELECTION_URL, {
     method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
     signal: abort.signal, headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + token},
-    body: JSON.stringify({placement, slot, sessionId, audienceVersion: 2, recentCreativeKeys:rotationHints(scope,placement,slot)}),
+    body: JSON.stringify(payload),
    });
    if (response.ok) {
     const {campaignId, adId, selectionToken, adCode} = await response.json();
     if (typeof selectionToken === 'string' && /^[a-f0-9-]{36}$/i.test(selectionToken) &&
-        candidates.some(ad => ad.campaignId === campaignId && ad.id === adId)) {
+        candidates.some(ad => ad.campaignId === campaignId && ad.id === adId) &&
+        !payload.excludedCreativeKeys.includes(publicCreativeKey(campaignId,adId)) &&
+        !rotationExclusions(scope,placement,slot).includes(publicCreativeKey(campaignId,adId))) {
      selected = {campaignId, adId, selectionToken,
       adCode: /^[0-9]{6}$/.test(String(adCode||'')) ? String(adCode) : '',
       expiresAt: Date.now() + (placement === 'banner' ? 30000 : 900000)};
@@ -443,12 +479,13 @@ function recordVisibleAd(ad,slot,element){
   }
   // Discontinuities (background tabs / stalled animations) restart the full second.
   if(!obj.started||now-obj.last>250)obj.started=now;
+  // Rotación desde la primera visibilidad real; la impresión facturable conserva su segundo completo.
+  if(!obj.rotationRecorded){obj.rotationRecorded=true;rememberVisibleCreative(ad,slot);}
   obj.last=now;
   if(now-obj.started>=1000){
    pendingViewChecks.delete(key);
    impressionSeen.set(key,now);
    if(impressionSeen.size>500)impressionSeen.delete(impressionSeen.keys().next().value);
-   rememberVisibleCreative(ad,slot);
    recordAdEvent('impression',ad,slot);
    return;
   }

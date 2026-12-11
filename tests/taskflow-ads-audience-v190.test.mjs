@@ -95,7 +95,7 @@ test("TaskFlow interpreta los tres formatos por creativo y conserva campañas hi
  assert.equal(context.normalizeCampaign({...c,ads:[{...c.ads[1],placement:"invalid"}]}).length,0);
 });
 
-test("la promoción local no consume la oportunidad del anuncio patrocinado de inicio",async()=>{
+test("el ingreso sin creativo no abre publicidad y solo muestra un anuncio patrocinado",async()=>{
  const src=read("taskflow-ads-runtime-v157.js");
  new Script(src);
  const start=src.indexOf("const entryOpportunity ="),end=src.indexOf("async function showInteraction()",start);
@@ -103,7 +103,7 @@ test("la promoción local no consume la oportunidad del anuncio patrocinado de i
  let creative=null,sponsored=false;
  const context={entryShown:false,entrySponsoredShown:false,entry:{getCreative:()=>creative,start:async can=>can(),isSponsored:()=>sponsored},interaction:{isOpen:()=>false},canPresent:()=>true,choosing:()=>false};
  runInNewContext(src.slice(start,end),context);
- assert.equal(await context.showEntry(),true);assert.equal(context.entryShown,true);assert.equal(context.entrySponsoredShown,false);
+ assert.equal(await context.showEntry(),false);assert.equal(context.entryShown,false);assert.equal(context.entrySponsoredShown,false);
  assert.equal(await context.showEntry(),false);
  creative={src:"https://example.test/ad.jpg"};sponsored=true;
  assert.equal(await context.showEntry(),true);assert.equal(context.entrySponsoredShown,true);
@@ -191,7 +191,7 @@ test("V12.20: ingreso sin promoción de relleno; interacción no queda bloqueada
  assert.match(src,/const entryOpportunity = \(\) => !entryShown && !!entry.getCreative/);
  assert.match(src,/entryShown \|\| !entryInventoryPending/);
  assert.doesNotMatch(src,/entryFallbackDue|ENTRY_AD_GRACE_MS/);
- assert.match(bridge,/recentCreativeKeys:rotationHints/);
+ assert.match(bridge,/recentCreativeKeys:\[\]/);
  assert.match(bridge,/rememberVisibleCreative\(ad,slot\)/);
  assert.match(bridge,/setPromoReady\('entry',false\)/);
 });
@@ -260,4 +260,18 @@ test("calidad alta solo en conexión suficiente y sin ahorro de datos",()=>{
  assert.match(src,/prepareAdVideoSource\(hq,true,6000\)/);
  assert.match(src,/const variant=await lightPromise/);
  assert.match(src,/else if\(banner\)releaseAdObjectURL\(node\)/);
+});
+
+test("V12.21: no repetir último creativo al reabrir ni anuncios asignados a otros espacios",()=>{
+ const src=read("taskflow-ads-bridge.js");
+ const start=src.indexOf("const rotationMemory="),end=src.indexOf("function retryRecommendations",start);
+ const storage=new Map(),recommendations=new Map(),completedSelections=new Set();
+ const ctx={Date,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},recommendations,completedSelections,VERTICAL_PLACEMENTS:["entry","interaction"],audienceIsCurrent:()=>true,signedInAccount:()=>"user1"};
+ runInNewContext(src.slice(start,end),ctx);
+ ctx.rememberVisibleCreative({campaignId:"cmp_one",id:"ad_one"},"entry");
+ assert.equal(ctx.rotationExclusions("user1","entry","entry").join(","),"cmp_one|ad_one");
+ recommendations.set("banner1",{campaignId:"cmp_two",adId:"ad_two",expiresAt:Date.now()+10000,selectionToken:"t1"});
+ assert.equal(ctx.rotationExclusions("user1","banner","banner2").join(","),"cmp_two|ad_two");
+ assert.equal(ctx.rotationExclusions("user2","entry","entry").length,0);
+ assert.ok(JSON.stringify(ctx.rotationRequest("entry","entry","session","user1")).length<3000);
 });
