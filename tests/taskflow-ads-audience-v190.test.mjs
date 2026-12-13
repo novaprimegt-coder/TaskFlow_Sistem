@@ -275,3 +275,24 @@ test("V12.21: no repetir último creativo al reabrir ni anuncios asignados a otr
  assert.equal(ctx.rotationExclusions("user2","entry","entry").length,0);
  assert.ok(JSON.stringify(ctx.rotationRequest("entry","entry","session","user1")).length<3000);
 });
+
+
+test('V12.22: aceptar únicamente la continuidad autorizada por servidor, sin rechazar alternativas',()=>{
+ const src=read('taskflow-ads-bridge.js'),a=src.indexOf('function rotationSelectionAllowed('),b=src.indexOf('function rememberVisibleCreative(',a),ctx={};
+ runInNewContext(src.slice(a,b),ctx);const key='cmp_one|ad_one',excluded=[key];
+ assert.equal(ctx.rotationSelectionAllowed(key,excluded,excluded,false),false);
+ assert.equal(ctx.rotationSelectionAllowed(key,excluded,excluded,true),true);
+ assert.equal(ctx.rotationSelectionAllowed(key,excluded,excluded,'true'),false);
+ assert.equal(ctx.rotationSelectionAllowed('cmp_two|ad_two',excluded,excluded,false),true);
+ assert.equal(ctx.rotationSelectionAllowed('',[],[],true),false);
+ assert.match(src,/candidates\.some\(ad => ad\.campaignId === campaignId && ad\.id === adId\)/);
+});
+
+test('V12.22: banner conserva promoción existente durante precarga o error',async()=>{
+ const src=read('taskflow-ads-bridge.js'),a=src.indexOf('async function displayBanner('),b=src.indexOf('function runtimeReady(',a);
+ const selected={selectionToken:'token'},ad={...selected,id:'ad_one',campaignId:'cmp_one',placement:'banner',renderRevision:'r'};
+ let resolve,fail=false;const calls=[],element={querySelector:()=>null};
+ const ctx={bannerBusy:new Set(),bannerStatus:new Map(),recommendations:new Map([['slot',selected]]),document:{getElementById:()=>element},audienceIsCurrent:()=>true,catalog:[ad],adEligible:()=>true,bannerCandidates:()=>[ad],canShowPromo:()=>true,validBannerPixels:()=>true,testedBanner:()=>fail?Promise.reject(Error('media')):new Promise(r=>resolve=r),window:{TaskFlowAdsV50:{render:(...x)=>{calls.push(x);return true}}},bannerNode:(_,img)=>img,recordVisibleAd(){},console:{warn(){}},queueBanner(){}};
+ runInNewContext(src.slice(a,b),ctx);const job=ctx.displayBanner('slot');assert.deepEqual(calls[0],['slot',null,true]);resolve({complete:true});await job;assert.equal(calls[1][1].complete,true);
+ ctx.bannerStatus.clear();fail=true;calls.length=0;await ctx.displayBanner('slot');assert.deepEqual(calls[1],['slot',null,true]);
+});
