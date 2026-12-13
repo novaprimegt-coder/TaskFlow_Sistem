@@ -69,3 +69,12 @@ test('una copia ligera verificada puede iniciar con HAVE_ENOUGH_DATA sin esperar
  let resolved=false;job.promise.then(()=>{resolved=true});await Promise.resolve();assert.equal(resolved,false);
  n.readyState=4;n.ranges=[[0,.8]];n.fire('canplaythrough');assert.equal(await job.promise,n);
 });
+
+test('un original del archivo ADS inicia por rangos, sin descargar dos veces ni reducir la resolución',async()=>{
+ const h=harness(),src='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-media-drive-v1212/play/cmp_test/ad_test/12345678-abcd-1234-1234-123456789abc';
+ let downloads=0;h.context.fetchCompleteAdFile=async()=>{downloads++;return null};
+ const job=h.context.prepare({...creative,src});await Promise.resolve();
+ const n=h.node;assert.equal(n.src,src);assert.equal(downloads,0);
+ n.readyState=3;n.ranges=[[0,2.5]];n.fire('canplay');
+ assert.equal(await job.promise,n);assert.equal(n.videoWidth,1080);assert.equal(n.videoHeight,1920);
+});

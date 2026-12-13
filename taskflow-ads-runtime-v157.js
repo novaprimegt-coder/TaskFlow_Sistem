@@ -753,7 +753,10 @@ function prepareAdVideoSource(creative,progressive=false,qualityDeadline=0) {
   void (async()=>{
     // The verified lightweight MP4 is fast-start encoded. Use native byte
     // ranges immediately rather than waiting for its entire download.
-    const blob=progressive?null:await fetchCompleteAdFile(creative.src,'video');
+    // El original privado admite rangos. Evitar iniciar una descarga completa
+    // que habría que cancelar y repetir al superar el límite en memoria.
+    const rangedOriginal=creative.src.startsWith('https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-media-drive-v1212/play/');
+    const blob=progressive||rangedOriginal?null:await fetchCompleteAdFile(creative.src,'video');
     if(done)return;
     local=Boolean(blob);
     timeout=setTimeout(failed,local?12000:progressive?(qualityDeadline||20000):VIDEO_PRELOAD_LIMIT_MS);
