@@ -252,12 +252,13 @@ test("la copia de reproducción debe corresponder exactamente al creativo selecc
  assert.match(src,/prepareAdVideoSource\(variant,true\)/);assert.match(src,/active=prepareAdVideoSource\(creative\)/);
 });
 
-test("calidad alta solo en conexión suficiente y sin ahorro de datos",()=>{
+test("Full HD de alta calidad por defecto salvo ahorro de datos o red lenta",()=>{
  const src=read("taskflow-ads-runtime-v157.js"),a=src.indexOf("function preferHighAdQuality("),b=src.indexOf("const renditionId=",a),ctx={};
  runInNewContext(src.slice(a,b),ctx);
- for(const c of [undefined,{}, {effectiveType:"3g",downlink:10},{saveData:true,downlink:10},{effectiveType:"4g",downlink:1}])assert.equal(ctx.preferHighAdQuality(c),false);
+ for(const c of [undefined,{}])assert.equal(ctx.preferHighAdQuality(c),true);
+ for(const c of [{effectiveType:"3g",downlink:10},{saveData:true,downlink:10},{effectiveType:"4g",downlink:1}])assert.equal(ctx.preferHighAdQuality(c),false);
  assert.equal(ctx.preferHighAdQuality({effectiveType:"4g",downlink:5}),true);
- assert.match(src,/prepareAdVideoSource\(hq,true,6000\)/);
+ assert.match(src,/prepareAdVideoSource\(hq,true,15000\)/);
  assert.match(src,/const variant=await lightPromise/);
  assert.match(src,/else if\(banner\)releaseAdObjectURL\(node\)/);
 });
@@ -274,4 +275,39 @@ test("V12.21: no repetir último creativo al reabrir ni anuncios asignados a otr
  assert.equal(ctx.rotationExclusions("user1","banner","banner2").join(","),"cmp_two|ad_two");
  assert.equal(ctx.rotationExclusions("user2","entry","entry").length,0);
  assert.ok(JSON.stringify(ctx.rotationRequest("entry","entry","session","user1")).length<3000);
+});
+
+test("La exclusión de una vista caduca y un anuncio fallido cede el turno",()=>{
+ const src=read("taskflow-ads-bridge.js"),storage=new Map();
+ let now=100000;
+ const scope=()=>{const ctx={Date:{now:()=>now},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
+  recommendations:new Map(),completedSelections:new Set(),VERTICAL_PLACEMENTS:["entry","interaction"],audienceIsCurrent:()=>true,signedInAccount:()=>"user1"};
+  runInNewContext(src.slice(src.indexOf("const rotationMemory="),src.indexOf("function retryRecommendations")),ctx);
+  return ctx;
+ };
+ const c=scope(),last=c.rotationStorageKey("user1","last:entry");
+ storage.set(last,"cmp_one|ad_one");
+ assert.equal(c.rotationExclusions("user1","entry","entry").length,0);
+ c.rememberVisibleCreative({campaignId:"cmp_one",id:"ad_one"},"entry");
+ now+=59000;
+ assert.equal(scope().rotationExclusions("user1","entry","entry").length,1);
+ now+=2000;
+ const payload=scope().rotationRequest("entry","entry","session","user1",["cmp_two|ad_two"]);
+ assert.deepEqual([...payload.excludedCreativeKeys],["cmp_two|ad_two"]);
+ assert.deepEqual([...payload.recentCreativeKeys],["cmp_one|ad_one"]);
+ assert.equal(payload.fullHD,true);
+});
+
+test("Copias de la selección solo corresponden al original exacto y al servicio oficial",async()=>{
+ const source=read("taskflow-ads-runtime-v157.js");
+ const ctx={crypto:webcrypto,TextEncoder,AbortController,setTimeout,clearTimeout,fetch:async()=>{throw Error("sin manifiesto")}};
+ runInNewContext(source.slice(source.indexOf("const RENDITION_ROOT="),source.indexOf("function prepareAdVideo(")),ctx);
+ const src="https://example.test/original.mp4";
+ const sourceHash=Buffer.from(await webcrypto.subtle.digest("SHA-256",new TextEncoder().encode(src))).toString("hex");
+ const ad={src,campaignId:"cmp123",creativeId:"ad123",duration:12,profiles:{sourceHash,hq:8100000,light:2800000}};
+ const copy=await ctx.resolveAdVideoRendition(ad,true);
+ assert.equal(copy.mediaWidth,1080);assert.equal(copy.mediaHeight,1920);
+ assert.match(copy.src,/rendition-v1216\/media\/cmp123\/ad123$/);
+ assert.equal(await ctx.resolveAdVideoRendition({...ad,src:"https://example.test/edited.mp4"},true),null);
+ assert.equal(await ctx.resolveAdVideoRendition({...ad,profiles:{sourceHash,hq:0}},true),null);
 });

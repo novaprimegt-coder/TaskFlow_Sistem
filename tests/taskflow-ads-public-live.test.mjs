@@ -1,4 +1,6 @@
 import test from "node:test";
+import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
 
 const base="https://novaprimegt-coder.github.io/TaskFlow_Sistem/";
@@ -18,17 +20,34 @@ async function read(path){
  throw last;
 }
 
-test("La versión pública de TaskFlow entrega efectivamente V191 y conserva V189",async()=>{
- const html=await read("index.html");
- assert.match(html,/v=191-ads-audience-reliability/);
- assert.match(html,/v=189-ads-vertical-fallback/);
+const hash=text=>createHash("sha256").update(text).digest("hex");
+const local=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const files=["index.html","t57/runtime-19.txt","t57/runtime-24.txt","taskflow-ads-bridge.js","taskflow-ads-runtime-v157.js"];
+const verified=new Map();
+test("El cargador, ambos módulos T57, el puente y el reproductor publicados corresponden al mismo commit",async()=>{
+ // Pages se publica en paralelo con esta prueba. Comprobar bytes de la versión actual.
+ const deadline=Date.now()+175000;
+ do{
+  await Promise.all(files.filter(f=>!verified.has(f)).map(async path=>{
+   const remote=await read(path+"?ads-check="+Date.now());
+   if(hash(remote)===hash(local(path)))verified.set(path,remote);
+  }));
+  if(verified.size===files.length)break;
+  await new Promise(r=>setTimeout(r,8000));
+ }while(Date.now()<deadline);
+ assert.deepEqual(files.filter(f=>!verified.has(f)),[],"Hay componentes anteriores en la publicación");
+ const html=verified.get("index.html");
+ for(const file of files.slice(1,3)){
+  assert.ok(html.includes(file));
+  assert.ok(verified.get(file).includes("taskflow-ads-runtime-v157.js"));
+  assert.ok(verified.get(file).includes("taskflow-ads-bridge.js"));
+ }
+ assert.ok(verified.get("taskflow-ads-bridge.js").includes("fullHD:placement!=="));
+ assert.ok(verified.get("taskflow-ads-runtime-v157.js").includes("creative.profiles.sourceHash"));
 });
-test("La carga real del runtime conserva anuncios y añade consentimiento",async()=>{
- const html=await read("index.html");
- assert.match(html,/v=191-ads-audience-reliability/);
- const txt=await read("t57/runtime-19.txt?v=191-ads-audience-reliability");
+test("La carga real del runtime conserva anuncios y consentimiento",async()=>{
+ const txt=verified.get("t57/runtime-19.txt")||await read("t57/runtime-19.txt");
  assert.ok(txt.includes("taskflow-ads-bridge.js"));
- assert.ok(txt.includes("3.10-vertical-fallback-priority"));
  assert.ok(txt.includes("taskflow-ads-audience-v178.css"));
  assert.ok(txt.includes("taskflow-ads-audience-v178.js"));
  assert.ok(txt.indexOf("taskflow-ads-bridge.js")<txt.indexOf("taskflow-ads-audience-v178.js"));

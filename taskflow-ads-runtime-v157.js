@@ -652,14 +652,27 @@ function createAdVideo() {
 const RENDITION_ROOT='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-rendition-v1215';
 const RENDITION_HQ_ROOT='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-rendition-v1216';
 function preferHighAdQuality(connection){
-  return !!connection && connection.saveData!==true && !['slow-2g','2g','3g'].includes(connection.effectiveType) && Number.isFinite(connection.downlink) && connection.downlink>=5;
+  return !connection?.saveData && !['slow-2g','2g','3g'].includes(connection?.effectiveType) &&
+    (!Number.isFinite(connection?.downlink) || connection.downlink>=5);
 }
 const renditionId=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{3,128}$/.test(value);
 async function resolveAdVideoRendition(creative,highQuality=false){
   if(!renditionId(creative.campaignId)||!renditionId(creative.creativeId)||!Number.isFinite(creative.duration)||creative.duration<9.95||typeof fetch!=='function')return null;
   const suffix='/'+encodeURIComponent(creative.campaignId)+'/'+encodeURIComponent(creative.creativeId);
   const root=highQuality?RENDITION_HQ_ROOT:RENDITION_ROOT;
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),highQuality?2500:5000);
+  // La selección ya verificó las dos copias. No esperar otro viaje a Firestore
+  // si corresponde al mismo archivo de esta revisión del catálogo.
+  if(creative.profiles?.sourceHash&&globalThis.crypto?.subtle){
+    try{
+      const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(creative.src));
+      const hex=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+      const bytes=highQuality?creative.profiles.hq:creative.profiles.light;
+      if(hex===creative.profiles.sourceHash&&Number.isSafeInteger(bytes)&&bytes>=0&&bytes<=(highQuality?12:8)*1024*1024){
+        return bytes?{...creative,src:root+'/media'+suffix,mediaWidth:1080,mediaHeight:1920}:null;
+      }
+    }catch(_){}
+  }
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
   try{
     const response=await fetch(root+'/manifest'+suffix,{signal:controller.signal,mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
     if(!response.ok)return null;
@@ -673,13 +686,13 @@ function prepareAdVideo(creative){
   let cancelled=false,active=null;
   const promise=(async()=>{
     const high=preferHighAdQuality(navigator.connection||navigator.mozConnection||navigator.webkitConnection);
-    // Resolve both profiles concurrently on strong connections. Weak/unknown
-    // connections keep the proven light path; no forced heavier transfer.
+    // Ambas copias deben ser 1080 × 1920. Un navegador sin datos de red
+    // intenta primero la copia de mayor calidad. Solo se descarga una a la vez.
     const lightPromise=resolveAdVideoRendition(creative);
     const hq=high?await resolveAdVideoRendition(creative,true):null;
     if(cancelled)return null;
     if(hq){
-      active=prepareAdVideoSource(hq,true,6000);
+      active=prepareAdVideoSource(hq,true,15000);
       const node=await active.promise;
       if(cancelled)return null;
       if(node)return node;
@@ -691,6 +704,16 @@ function prepareAdVideo(creative){
       const node=await active.promise;
       if(cancelled)return null;
       if(node)return node;
+    }
+    if(!high){
+      const backup=await resolveAdVideoRendition(creative,true);
+      if(cancelled)return null;
+      if(backup){
+        active=prepareAdVideoSource(backup,true);
+        const node=await active.promise;
+        if(cancelled)return null;
+        if(node)return node;
+      }
     }
     if(cancelled)return null;
     active=prepareAdVideoSource(creative);
@@ -714,7 +737,8 @@ function prepareAdVideoSource(creative,progressive=false,qualityDeadline=0) {
   }
   function check(){
     if(done||node.readyState<1)return;
-    if(!exactVideo(node)||(creative.mediaWidth&&node.videoWidth!==creative.mediaWidth)||
+    if(!exactVideo(node)||(creative.duration&&Math.abs(node.duration-creative.duration)>.25)||
+       (creative.mediaWidth&&node.videoWidth!==creative.mediaWidth)||
        (creative.mediaHeight&&node.videoHeight!==creative.mediaHeight)){finish(false);return}
     const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
     // Chrome may suspend preload while reporting HAVE_ENOUGH_DATA; do not
@@ -1086,7 +1110,7 @@ function createVerticalAd({placement, id, part}) {
       mediaWidth: Number(input.mediaWidth) || 0, mediaHeight: Number(input.mediaHeight) || 0,
       campaignId: renditionId(input.campaignId)?input.campaignId:'',
       creativeId: renditionId(input.creativeId)?input.creativeId:'',
-      duration: Number(input.duration)||0,
+      duration: Number(input.duration)||0, profiles: input.profiles,
       ctaLabel: String(input.ctaLabel || 'Conocer más').slice(0, 42), sound: type === 'video' && input.sound === true,
       adCode: /^[0-9]{6}$/.test(String(input.adCode||'')) ? String(input.adCode) : '',
     } : null;
