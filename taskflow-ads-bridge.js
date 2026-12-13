@@ -104,6 +104,11 @@ function rotationRequest(placement,slot,sessionId,account){
  }
  return payload;
 }
+// A repeated creative is valid only when the authenticated selector explicitly
+// authorizes limited-inventory fallback; never create or reuse a token locally.
+function rotationSelectionAllowed(key,requested,current,fallback){
+ return Boolean(key)&&(fallback===true||(!requested.includes(key)&&!current.includes(key)));
+}
 function rememberVisibleCreative(ad,slot){
  if(!audienceIsCurrent())return;
  const account=signedInAccount(),placement=VERTICAL_PLACEMENTS.includes(slot)?slot:'banner';
@@ -188,11 +193,10 @@ async function loadRecommendations() {
     body: JSON.stringify(payload),
    });
    if (response.ok) {
-    const {campaignId, adId, selectionToken, adCode} = await response.json();
+    const {campaignId, adId, selectionToken, adCode, rotationFallback} = await response.json();
     if (typeof selectionToken === 'string' && /^[a-f0-9-]{36}$/i.test(selectionToken) &&
         candidates.some(ad => ad.campaignId === campaignId && ad.id === adId) &&
-        !payload.excludedCreativeKeys.includes(publicCreativeKey(campaignId,adId)) &&
-        !rotationExclusions(scope,placement,slot).includes(publicCreativeKey(campaignId,adId))) {
+        rotationSelectionAllowed(publicCreativeKey(campaignId,adId),payload.excludedCreativeKeys,rotationExclusions(scope,placement,slot),rotationFallback)) {
      selected = {campaignId, adId, selectionToken,
       adCode: /^[0-9]{6}$/.test(String(adCode||'')) ? String(adCode) : '',
       expiresAt: Date.now() + (placement === 'banner' ? 30000 : 900000)};
@@ -641,7 +645,8 @@ async function displayBanner(slot) {
   window.TaskFlowAdsV50.render(slot, null, canShowPromo('banner', slot));
   return;
  }
- if (!approved) window.TaskFlowAdsV50.render(slot, null, false);
+ // Keep the existing banner promotion while an approved creative loads.
+ if (!approved) window.TaskFlowAdsV50.render(slot, null, canShowPromo('banner', slot));
  bannerBusy.add(slot);
  try {
   for (const ad of candidates) {
@@ -661,6 +666,7 @@ async function displayBanner(slot) {
   window.TaskFlowAdsV50.render(slot, null, canShowPromo('banner', slot));
  } catch (error) {
   console.warn('TaskFlow ADS: no fue posible mostrar banner', slot, error);
+  if(recommendations.get(slot)===selected){bannerStatus.delete(slot);window.TaskFlowAdsV50.render(slot,null,canShowPromo('banner',slot));}
  } finally {
   bannerBusy.delete(slot);
   if (recommendations.get(slot) !== selected) queueBanner(slot);
