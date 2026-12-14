@@ -182,11 +182,13 @@ async function loadRecommendations() {
  }
  const requestSlot=async ({placement, slot}) => {
   if(scope!==audienceScope||revision!==catalogRevision||!audienceIsCurrent())return;
+  const failures=placement==='banner'?bannerFailures:verticalFailures;
+  // Otra ubicación puede haber detectado el fallo de este mismo archivo.
+  // Conservar la reserva solo si aún corresponde a un anuncio reproducible.
+  if (selectedCreatives(placement,slot,failures).length) return;
+  recommendations.delete(slot);
   const candidates = catalog.filter(ad => ad.placement === placement && adEligible(ad));
   if (!candidates.length) return;
-  const previous = recommendations.get(slot);
-  if (previous && previous.expiresAt > Date.now() && !completedSelections.has(previous.selectionToken)) return;
-  const failures=placement==='banner'?bannerFailures:verticalFailures;
   const failed=candidates.filter(ad=>(failures.get(ad.src)||0)>Date.now());
   const payload=rotationRequest(placement,slot,sessionId,scope,failed.map(ad=>publicCreativeKey(ad.campaignId,ad.id)));
   if(candidates.every(ad=>failed.includes(ad)||payload.excludedCreativeKeys.includes(publicCreativeKey(ad.campaignId,ad.id)))){
@@ -777,12 +779,17 @@ function finishVertical(placement, rejectedSrc) {
  if (recommendations.get(placement)?.selectionToken === ad.selectionToken) recommendations.delete(placement);
  checkedSlots.delete(placement);
  if (rejectedSrc) {
-  verticalFailures.set(rejectedSrc, Date.now() + BANNER_RETRY_MS);
+  const retryAt=Date.now()+BANNER_RETRY_MS;
+  verticalFailures.set(rejectedSrc,retryAt);
   if(placement==='entry')window.TaskFlowAdsV50?.setEntryInventoryPending?.(false);
   else window.TaskFlowAdsV50?.setPromoReady?.(placement, true);
   // Reapply even if the public catalog has not changed and the server
   // returned a valid recommendation during the local cooldown.
-  setTimeout(()=>{verticalFailures.delete(rejectedSrc);if(adsPermitted()){applyWhenReady();void refreshRecommendations()}},BANNER_RETRY_MS+100);
+  setTimeout(()=>{
+   if(verticalFailures.get(rejectedSrc)!==retryAt)return;
+   verticalFailures.delete(rejectedSrc);
+   if(adsPermitted()){applyWhenReady();void refreshRecommendations()}
+  },BANNER_RETRY_MS+100);
  } else if (placement === 'interaction') {
   window.TaskFlowAdsV50?.setPromoReady?.(placement, false);
  }

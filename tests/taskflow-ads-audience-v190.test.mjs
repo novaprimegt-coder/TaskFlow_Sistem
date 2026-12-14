@@ -311,3 +311,28 @@ test("Copias de la selección solo corresponden al original exacto y al servicio
  assert.equal(await ctx.resolveAdVideoRendition({...ad,src:"https://example.test/edited.mp4"},true),null);
  assert.equal(await ctx.resolveAdVideoRendition({...ad,profiles:{sourceHash,hq:0}},true),null);
 });
+
+test("Una reserva vigente de un archivo fallido cede el turno sin repetir la solicitud válida",async()=>{
+ const src=read("taskflow-ads-bridge.js");
+ const token="a5b682d1-16bc-4949-98ff-2bc3ad1bb171";
+ const catalog=["bad","good"].map(id=>({id,campaignId:"cmp_"+id,src:"https://example.test/"+id,placement:"entry"}));
+ const recommendations=new Map([["entry",{campaignId:"cmp_bad",adId:"bad",selectionToken:"previous",expiresAt:Date.now()+60000}]]);
+ let calls=0;
+ const ctx={catalog,recommendations,completedSelections:new Set(),checkedSlots:new Set(),
+  verticalFailures:new Map([[catalog[0].src,Date.now()+60000]]),bannerFailures:new Map(),
+  VERTICAL_PLACEMENTS:["entry"],catalogRevision:1,audienceScope:"owner",selectedTopic:"",
+  adsPermitted:()=>true,audienceIsCurrent:()=>true,analyticsSessionId:()=>token,adEligible:()=>true,
+  deliveryToken:async()=>"test",bannerSlots:()=>[],verticalApi:()=>({}),publicCreativeKey:(c,a)=>c+"|"+a,
+  rotationRequest:(p,s,i,u,keys)=>({excludedCreativeKeys:keys}),rotationExclusions:()=>[],
+  applyWhenReady(){},clearRecommendationRetry(){},AbortController,setTimeout,clearTimeout,SELECTION_URL:"https://example.test/choose",
+  fetch:async(url,request)=>{
+   calls++;assert.deepEqual(JSON.parse(request.body).excludedCreativeKeys,["cmp_bad|bad"]);
+   return Response.json({campaignId:"cmp_good",adId:"good",selectionToken:token,adCode:"123456"});
+  }};
+ runInNewContext(src.slice(src.indexOf("async function loadRecommendations()"),src.indexOf("function settleUnavailable()"))+
+  src.slice(src.indexOf("function selectedCreatives("),src.indexOf("function queueBanner(")),ctx);
+ await ctx.loadRecommendations();
+ assert.equal(recommendations.get("entry").adId,"good");
+ await ctx.loadRecommendations();
+ assert.equal(calls,1);
+});
