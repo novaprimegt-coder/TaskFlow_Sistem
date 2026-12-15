@@ -23,18 +23,25 @@ jobs:
         run: |
           set -euo pipefail
           base='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-rendition-v1216'
-          cid='cmp_mxi10mj2_tjzfdie'
-          curl --fail --silent --show-error --retry 2 --max-time 25 "https://firestore.googleapis.com/v1/projects/taskflow-b0ece/databases/(default)/documents/adsPublicCampaigns/$cid" -o /tmp/catalog.json
-          jq -e '.fields.status.stringValue=="active" and .fields.approvalStatus.stringValue=="approved"' /tmp/catalog.json >/dev/null
-          for aid in ad_mxi10mja_8ues5fv ad_mxi15hgr_yzo1hnv; do
+          cid='cmp_mxmgb6dp_hrxchha'
+          aid='ad_mxmgb6dw_a3vj9zm'
+          catalog='https://firestore.googleapis.com/v1/projects/taskflow-b0ece/databases/(default)/documents/adsPublicCampaigns'
+          curl --fail --silent --show-error --retry 2 --max-time 35 "$catalog/$cid" -o /tmp/catalog.json
+          source_url="$(jq -er --arg id "$aid" '.fields.ads.arrayValue.values[].mapValue.fields | select(.id.stringValue==$id and .type.stringValue=="video") | .src.stringValue' /tmp/catalog.json)"
+          [[ "$source_url" == https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-media-drive-v1212/play/"$cid"/"$aid"/* ]]
+          curl --fail --silent --show-error --retry 2 --max-time 200 "$source_url" -o /tmp/original.mp4
+          echo 'dd33d4dedda067987a12ae65eb038fa8dc57d902617ae67d7bcdc64e01be277b  /tmp/original.mp4' | sha256sum -c -
+          for item in cmp_mxi57v08_n5c4wvy:ad_mxi57v0i_vqvxqmm cmp_mxno98q6_3yqr1cv:ad_mxno98q9_ga0l2n3 cmp_mxmgb6dp_hrxchha:ad_mxmgb6dw_a3vj9zm; do
+            cid="${item%:*}"
+            aid="${item#*:}"
+            curl --fail --silent --show-error --retry 2 --max-time 35 "$catalog/$cid" -o /tmp/catalog.json
+            jq -e '.fields.status.stringValue=="active" and .fields.approvalStatus.stringValue=="approved"' /tmp/catalog.json >/dev/null
             source_url="$(jq -er --arg id "$aid" '.fields.ads.arrayValue.values[].mapValue.fields | select(.id.stringValue==$id and .type.stringValue=="video") | .src.stringValue' /tmp/catalog.json)"
             expected_duration="$(jq -er --arg id "$aid" '.fields.ads.arrayValue.values[].mapValue.fields | select(.id.stringValue==$id) | (.duration.doubleValue // .duration.integerValue)' /tmp/catalog.json)"
-            [[ "$source_url" == https://kt6bgw5amx9a1vij.public.blob.vercel-storage.com/ads/media/*/"$cid"/"$aid"/*.mp4 ]]
-            curl --fail --silent --show-error --retry 2 --max-time 150 "$source_url" -o /tmp/original.mp4
             original_size="$(stat -c%s /tmp/original.mp4)"
             original_sha="$(sha256sum /tmp/original.mp4 | cut -d' ' -f1)"
             if [[ "${previous_sha:-}" != "$original_sha" ]]; then
-              ffmpeg -hide_banner -loglevel error -y -i /tmp/original.mp4 -map 0:v:0 -map '0:a:0?' -vf 'scale=1080:1920:force_original_aspect_ratio=decrease:flags=lanczos,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24' -c:v libx264 -preset fast -profile:v high -level 4.0 -pix_fmt yuv420p -b:v 1950k -maxrate 2550k -bufsize 3900k -g 48 -c:a aac -b:a 64k -movflags +faststart /tmp/rendition.mp4
+              ffmpeg -hide_banner -loglevel error -y -i /tmp/original.mp4 -map 0:v:0 -map '0:a:0?' -vf 'scale=1080:1920:force_original_aspect_ratio=decrease:flags=lanczos,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24' -c:v libx264 -preset fast -profile:v high -level 4.0 -pix_fmt yuv420p -b:v 2500k -maxrate 3100k -bufsize 5000k -g 48 -c:a aac -b:a 64k -movflags +faststart /tmp/rendition.mp4
             fi
             previous_sha="$original_sha"
             ffprobe -v error -show_streams -show_format -of json /tmp/rendition.mp4 >/tmp/probe.json
