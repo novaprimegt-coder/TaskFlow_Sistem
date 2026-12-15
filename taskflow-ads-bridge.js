@@ -192,11 +192,12 @@ async function loadRecommendations() {
   const failed=candidates.filter(ad=>(failures.get(ad.src)||0)>Date.now());
   const payload=rotationRequest(placement,slot,sessionId,scope,failed.map(ad=>publicCreativeKey(ad.campaignId,ad.id)));
   if(candidates.every(ad=>failed.includes(ad)||payload.excludedCreativeKeys.includes(publicCreativeKey(ad.campaignId,ad.id)))){
+   if(placement==='entry')document.dispatchEvent(new Event('taskflow:entry-unavailable'));
    recommendations.delete(slot);checkedSlots.add(slot);applyWhenReady();return;
   }
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 12000);
-  let selected = null;
+  let selected = null,empty=false;
   try {
    const response = await fetch(SELECTION_URL, {
     method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
@@ -205,6 +206,7 @@ async function loadRecommendations() {
    });
    if (response.ok) {
     const {campaignId, adId, selectionToken, adCode, profiles} = await response.json();
+    empty=campaignId===null;
     if (typeof selectionToken === 'string' && /^[a-f0-9-]{36}$/i.test(selectionToken) &&
         candidates.some(ad => ad.campaignId === campaignId && ad.id === adId && (failures.get(ad.src)||0)<=Date.now()) &&
         !payload.excludedCreativeKeys.includes(publicCreativeKey(campaignId,adId)) &&
@@ -216,6 +218,8 @@ async function loadRecommendations() {
    }
   } catch (_) {} finally { clearTimeout(timer); }
   if (scope !== audienceScope || revision !== catalogRevision || !audienceIsCurrent()) return;
+  if(placement==='entry'&&verticalApi(placement)?.hasShown?.())return;
+  if(placement==='entry'&&empty)document.dispatchEvent(new Event('taskflow:entry-unavailable'));
   checkedSlots.add(slot);
   if (selected && !completedSelections.has(selected.selectionToken)) recommendations.set(slot, selected);
   else recommendations.delete(slot);
@@ -465,6 +469,7 @@ const pendingViewChecks=new Map();
 function visibleRect(el){
  if(!el||document.hidden||el.isConnected===false)return false;
  if (el.matches('.tf50-ad-slot')) {
+  if (document.getElementById('tfEntryCover')) return false;
   if (document.querySelector('#tfEntryAdV56.open,#tfInteractionAdV57.open,#tfPermissionGateT52:not([hidden]),#tfPayPalNoAdsModal:not([hidden])')) return false;
   const foreground = document.querySelector('#windowContainer.open') || document.querySelector('#sideMenu.open');
   if (foreground && !foreground.contains(el)) return false;
@@ -561,6 +566,7 @@ function bindAnalyticsTracking(){
    if(ad&&el){const img=el.querySelector('img');if(img?.complete&&img.naturalWidth>0)recordVisibleAd(ad,slot,el)}
   }
  };
+ document.addEventListener('taskflow:home-visible',checkVisibleImpressions);
  window.addEventListener('scroll',checkVisibleImpressions,{capture:true,passive:true});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVisibleImpressions()});
  window.addEventListener('resize',checkVisibleImpressions,{passive:true});
@@ -705,6 +711,7 @@ function enableUnfilledVerticalPromos(placement, creative) {
  const selectionChecked = !eligible || checkedSlots.has(placement) || !audienceIsCurrent();
  if(placement==='entry'){
   const pending=!catalogChecked||audienceState==='pending'||(eligible&&!checkedSlots.has(placement)&&audienceIsCurrent());
+  if(lastRefresh>0&&!eligible&&!creative&&audienceIsCurrent())document.dispatchEvent(new Event('taskflow:entry-unavailable'));
   window.TaskFlowAdsV50.setEntryInventoryPending?.(pending);
   window.TaskFlowAdsV50.setPromoReady('entry',false);
   return;
@@ -803,6 +810,7 @@ for (const placement of VERTICAL_PLACEMENTS) {
   finishVertical(placement);
  });
 }
+document.addEventListener('taskflow:home-visible',applyWhenReady);
 document.addEventListener('taskflow:entry-ad-reentered', () => { void refreshRecommendations(); });
 document.addEventListener('taskflow:ad-media-rejected', event => {
  const {placement, src} = event.detail || {};
@@ -1019,6 +1027,10 @@ function boot() {
  void Promise.resolve(window.TaskFlowFirebase?.initialize?.()).then(() => {
   authSettled = true;
   updateAudience();
+  if(!signedInAccount()&&window.TaskFlowFirebase?.initialize){
+   // El SDK puede restaurar la sesión justo después de inicializar su persistencia.
+   setTimeout(()=>{if(!signedInAccount())document.dispatchEvent(new Event('taskflow:entry-unavailable'))},350);
+  }
  }).catch(() => {});
  schedule();
  setTimeout(() => void recoverOwnedAds(), 3500);
@@ -1034,6 +1046,7 @@ window.addEventListener('pageshow', () => {
 }, {passive: true});
 window.addEventListener('online', () => { updateAudience(); void connectLiveCatalog(); void refresh(); void recoverOwnedAds(); }, {passive: true});
 window.addEventListener('offline', () => {
+ document.dispatchEvent(new Event('taskflow:entry-unavailable'));
  stopLiveCatalog();
  clearSelections(true);
  lastError = 'Sin conexión';
@@ -1045,7 +1058,8 @@ document.addEventListener('taskflow:firebase-auth-changed', () => {
  updateAudience();
  void recoverOwnedAds();
 });
-document.addEventListener('taskflow:age-updated',()=>{
+document.addEventListener('taskflow:age-updated',event=>{
+ if(event.detail?.pending&&event.detail.uid===signedInAccount())document.dispatchEvent(new Event('taskflow:entry-unavailable'));
  if(!adsPermitted()){stopLiveCatalog();clearSelections();applyWhenReady();return}
  updateAudience();void connectLiveCatalog();void refresh();
 });

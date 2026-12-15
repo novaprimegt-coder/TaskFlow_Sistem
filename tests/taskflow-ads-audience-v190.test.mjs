@@ -101,7 +101,7 @@ test("el ingreso sin creativo no abre publicidad y solo muestra un anuncio patro
  const start=src.indexOf("const entryOpportunity ="),end=src.indexOf("async function showInteraction()",start);
  assert.ok(start>=0&&end>start);
  let creative=null,sponsored=false;
- const context={entryShown:false,entrySponsoredShown:false,entry:{getCreative:()=>creative,start:async can=>can(),isSponsored:()=>sponsored},interaction:{isOpen:()=>false},canPresent:()=>true,choosing:()=>false};
+ const context={entryClosed:false,finishEntryWindow(){},entryShown:false,entrySponsoredShown:false,entry:{getCreative:()=>creative,start:async can=>can(),isSponsored:()=>sponsored},interaction:{isOpen:()=>false},canPresent:()=>true,choosing:()=>false};
  runInNewContext(src.slice(start,end),context);
  assert.equal(await context.showEntry(),false);assert.equal(context.entryShown,false);assert.equal(context.entrySponsoredShown,false);
  assert.equal(await context.showEntry(),false);
@@ -180,9 +180,9 @@ test("caché multimedia completa, acotada, compartida y sin alterar originales",
 test("V12.20: ingreso sin promoción de relleno; interacción no queda bloqueada",()=>{
  const src=read("taskflow-ads-runtime-v157.js"),bridge=read("taskflow-ads-bridge.js");
  new Script(src);new Script(bridge);
- const start=src.indexOf("let entryInventoryPending=true"),end=src.indexOf("let showTimer",start);
+ const start=src.indexOf("function setEntryInventoryPending("),end=src.indexOf("let showTimer",start);
  let scheduled=0;
- const ctx={window:{TaskFlowAdsV50:{}},scheduleVerticalAds:()=>scheduled++};
+ const ctx={entryClosed:false,entryInventoryPending:true,window:{TaskFlowAdsV50:{}},scheduleVerticalAds:()=>scheduled++};
  runInNewContext(src.slice(start,end)+"\nthis.pending=()=>entryInventoryPending;",ctx);
  assert.equal(ctx.pending(),true);
  ctx.setEntryInventoryPending(false);assert.equal(ctx.pending(),false);assert.equal(scheduled,1);
@@ -335,4 +335,19 @@ test("Una reserva vigente de un archivo fallido cede el turno sin repetir la sol
  assert.equal(recommendations.get("entry").adId,"good");
  await ctx.loadRecommendations();
  assert.equal(calls,1);
+});
+
+test("Una vez abierta la página, un ingreso tardío no bloquea ni desplaza el contenido",()=>{
+ const src=read("taskflow-ads-runtime-v157.js");
+ const start=src.indexOf("let entryClosed="),end=src.indexOf("let showTimer",start);
+ let timer,reveals=0,creative={src:"mock"};
+ const ctx={window:{TaskFlowAdsV50:{refresh(){}}},navigator:{onLine:true},paidNoAds:()=>false,
+  entry:{isRunning:()=>false,isSponsored:()=>false,setCreative:c=>creative=c,getCreative:()=>creative},
+  requestAnimationFrame:f=>f(),Event,document:{getElementById:()=>({remove:()=>reveals++}),addEventListener(){},dispatchEvent(){}},
+  setTimeout:f=>{timer=f;return 1},clearTimeout(){},scheduleVerticalAds(){}};
+ runInNewContext(src.slice(start,end)+src.slice(src.indexOf("const entryOpportunity ="),src.indexOf("const canEnter ="))+
+  "\nthis.ready=entryOpportunity;this.pending=()=>entryInventoryPending;",ctx);
+ assert.equal(ctx.ready(),true);timer();assert.equal(creative,null);
+ creative={src:"late"};ctx.setEntryInventoryPending(true);timer();
+ assert.equal(ctx.ready(),false);assert.equal(ctx.pending(),false);assert.equal(reveals,1);
 });

@@ -16,9 +16,9 @@ const bodyExtras='<script src="'+htmlAttr(assetUrl('taskflow-registration-v204.j
  '<link id="tfProfileEditorStyleV173" rel="stylesheet" href="'+htmlAttr(assetUrl('taskflow-profile-editor-v173.css')+'&release=207-profile-modal')+'">'+
  '<script id="tfProfileEditorV173" src="'+htmlAttr(assetUrl('taskflow-profile-editor-v173.js')+'&release=207-profile-modal')+'"><'+'/script>':name==='taskflow-v1304-sound.js'?'<script id="tfAudioStorageT34">'+TF_AUDIO_STORAGE_T34_JS+'<'+'/script>':name==='taskflow-v1303-routine-guard-restore.js'?'<script id="tfRoutineGuardRestoreT49">'+TF_T49_ROUTINE_GUARD_RESTORE_JS+'<'+'/script>':'<script src="'+htmlAttr(assetUrl(name)+(name==='taskflow-v1305-search-results.js'?'&ui=158':name==='taskflow-v120.js'?'&release=204-registration':''))+'"><'+'/script>').join('')+
  '<script id="tfPayPalNoAdsClient" src="'+htmlAttr(PAGES+'payments/paypal/client.js?revision=22-membership-latency-v187')+'"><'+'/script>'+
- '<script id="tfAdsRuntimeV177" src="'+htmlAttr(assetUrl('taskflow-ads-runtime-v157.js')+'&release=187-espacios-publicitarios-age198-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-priority-v12-15-quality-v12-16-entry-v12-20-rotation-v12-21-strict-v12-22-fhd-v12-23-range')+'"><'+'/script>'+
+ '<script id="tfAdsRuntimeV177" src="'+htmlAttr(assetUrl('taskflow-ads-runtime-v157.js')+'&release=187-espacios-publicitarios-age198-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-priority-v12-15-quality-v12-16-entry-v12-20-rotation-v12-21-strict-v12-22-fhd-v12-23-range-v12-26-entry')+'"><'+'/script>'+
  '<script id="tfRetireManualGeoV177" src="'+htmlAttr(assetUrl('taskflow-ads-geo-consent.js')+'&release=177-retirar-formulario')+'"><'+'/script>'+
- '<script id="tfAdsBridgeV177" src="'+htmlAttr(assetUrl('taskflow-ads-bridge.js')+'&release=189-vertical-fallback-priority-age198-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-priority-v12-15-quality-v12-16-entry-v12-20-rotation-v12-21-strict-v12-22-fhd-v12-25-retry')+'"><'+'/script>'+
+ '<script id="tfAdsBridgeV177" src="'+htmlAttr(assetUrl('taskflow-ads-bridge.js')+'&release=189-vertical-fallback-priority-age198-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-priority-v12-15-quality-v12-16-entry-v12-20-rotation-v12-21-strict-v12-22-fhd-v12-25-retry-v12-26-entry')+'"><'+'/script>'+
  '<script id="tfPolicyV161">window.TaskFlowPoliciesV161?.install();<'+'/script>'+
  '<script id="tfProtocolLockT12">'+TF_PROTOCOL_T12_JS+'<'+'/script>'+
  '<script id="tfClockSmoothT18">'+TF_CLOCK_T13_JS+'<'+'/script>'+
@@ -911,7 +911,7 @@ function prepareLoader(source){
     }
   `;
   const views=[TF_T37_NATIVE_VIEW_JS,routineLineIcons,iconInstallation,TF_T39_NOTICE_NATIVE_JS].join('\n');
-  window.__tfT57BootPatches={protectStoreMarkup,releaseLegacyCountdownMarkup,tf20StabilizeCore,tfRegionalizeHabitCycleSource,views,baseTag,headExtras:headExtras+routineStyle+'<link id="tfDesktopResponsiveV176" rel="stylesheet" href="'+htmlAttr(assetUrl('taskflow-responsive-pc-v176.css')+'&release=179')+'">'+protocolControlsStyle+'<link id="tfChromaticV210" rel="stylesheet" href="'+htmlAttr(assetUrl('taskflow-chromatic-v210.css')+'&release=211-modals-center')+'">'+'<link id="tfAnimeV212" rel="stylesheet" href="'+htmlAttr(assetUrl('taskflow-anime-v212.css')+'&release=212-polish')+'">'+'<link id="tfVisualV214" rel="stylesheet" href="'+htmlAttr(assetUrl('taskflow-visual-v214.css')+'&release=214')+'">',permissionPrefix:TF_T52_PERMISSION_PREFIX,bodyExtras};
+  window.__tfT57BootPatches={protectStoreMarkup,releaseLegacyCountdownMarkup,tf20StabilizeCore,tfRegionalizeHabitCycleSource,views,baseTag,headExtras:(window.__tfEntryCover||'')+'<script>document.addEventListener("DOMContentLoaded",()=>{if(!window.TaskFlowEntryAdV56){window.__tfEntryTimedOut=true;document.getElementById("tfEntryCover")?.remove()}},{once:true});<'+'/script>'+headExtras+routineStyle+'<link id="tfDesktopResponsiveV176" rel="stylesheet" href="'+htmlAttr(assetUrl('taskflow-responsive-pc-v176.css')+'&release=179')+'">'+protocolControlsStyle+'<link id="tfChromaticV210" rel="stylesheet" href="'+htmlAttr(assetUrl('taskflow-chromatic-v210.css')+'&release=211-modals-center')+'">'+'<link id="tfAnimeV212" rel="stylesheet" href="'+htmlAttr(assetUrl('taskflow-anime-v212.css')+'&release=212-polish')+'">'+'<link id="tfVisualV214" rel="stylesheet" href="'+htmlAttr(assetUrl('taskflow-visual-v214.css')+'&release=214')+'">',permissionPrefix:TF_T52_PERMISSION_PREFIX,bodyExtras};
   const dom=new DOMParser().parseFromString(source,'text/html');
   const parts=[...dom.querySelectorAll('script:not([src])')];
   const entry=parts.find(el=>el.textContent.includes('const expectedHash=')&&el.textContent.includes('function boot()'));
@@ -942,6 +942,8 @@ function prepareLoader(source){
     const responses=new Array(parts.length);
     let nextPart=0;
     async function fetchPart(name){
+      const warm=await window.__tfWarmCore?.get(name);
+      if(warm&&/^[A-Za-z0-9+/]+={0,2}$/.test(warm.trim()))return warm.trim();
       for(const prefix of packageSources){
         const controller=new AbortController();
         const timeout=setTimeout(()=>controller.abort(),8500);
@@ -960,7 +962,7 @@ function prepareLoader(source){
       for(let i=nextPart++;i<parts.length;i=nextPart++)responses[i]=await fetchPart(parts[i]);
     }));`;
   if(js.split(fragmentNeedle).length!==2)throw new Error('Firma de descarga no coincide');
-  js=js.replace(fragmentNeedle,fragmentFallback);
+  js=js.replace(fragmentNeedle,fragmentFallback+';delete window.__tfWarmCore;');
   js=js.replace(writeNeedle,storeRepair+insertion+corsScript+writeNeedle);
   // Única pantalla de carga: NO instalar el segundo overlay tfV130107Launch.
   // El loader oficial reconstruye el núcleo, controla su hash e inicia sus funciones.
@@ -974,7 +976,8 @@ async function run(){
  if(retry)retry.disabled=true;
  try{
   window.__tfLocalBootStarted=STARTED;
-  const source=await getLoader();
+  const warm=await window.__tfWarmCore?.get('loader');
+  const source=warm?.includes('tfShopHistorySafeV130126')&&warm.includes('window.__tfCoreInitialized=true;')?warm:await getLoader();
   const bootScript=prepareLoader(source);
   // El cargador original usará #boot, #msg, #detail y #retry existentes.
   // Se ejecuta solo después de comprobar que corresponde a la última base.

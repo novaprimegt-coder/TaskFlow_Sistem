@@ -1156,12 +1156,44 @@ const adSpec = {
   videoFormats: ['mp4', 'webm'], videoSoundAllowed: true, audioPriority: true, audioResumeDelayMs: 1000,
 };
 
+// Un ingreso tiene una sola oportunidad. Nunca interrumpir una pantalla
+// ya entregada si el servidor o el video responden después del plazo.
+let entryClosed=window.__tfEntryTimedOut===true,entryTimer=0;
+let entryInventoryPending=true;
+function revealApp(){
+ const cover=document.getElementById('tfEntryCover');
+ if(!cover)return;
+ window.TaskFlowAdsV50.refresh();
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  cover.remove();
+  document.dispatchEvent(new Event('taskflow:home-visible'));
+ }));
+}
+function finishEntryWindow(){
+ if(entryClosed)return;
+ entryClosed=true;
+ entryInventoryPending=false;
+ clearTimeout(entryTimer);
+ if(!entry.isRunning()&&!entry.isSponsored())entry.setCreative(null);
+ revealApp();
+}
+function startEntryWindow(){
+ if(!document.getElementById('tfEntryCover'))return;
+ const ready=()=>{
+  if(entryClosed)return;
+  if(navigator.onLine===false||paidNoAds())return finishEntryWindow();
+  entryTimer=setTimeout(finishEntryWindow,12000);
+ };
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
+}
+startEntryWindow();
+document.addEventListener('taskflow:entry-unavailable',finishEntryWindow);
+document.addEventListener('taskflow:noads-status-updated',()=>{if(paidNoAds())finishEntryWindow()});
 let entryShown = false, entrySponsoredShown = false;
 // No se presenta una promoción de relleno durante el ingreso.
-let entryInventoryPending=true;
 function setEntryInventoryPending(value){
-  entryInventoryPending=Boolean(value);
-  if(!entryInventoryPending)scheduleVerticalAds();
+  entryInventoryPending=!entryClosed&&Boolean(value);
+  if(!entryInventoryPending||entryClosed)scheduleVerticalAds();
 }
 window.TaskFlowAdsV50.setEntryInventoryPending=setEntryInventoryPending;
 let showTimer = 0;
@@ -1192,16 +1224,17 @@ const available = () => promosEnabled && !document.hidden && !permissionsOpen() 
 const canPresent = () => available() && !document.documentElement.classList.contains('tf-paypal-noads-checking');
 const choosing = () => window.TaskFlowSelectsV159?.isOpen() ||
   Boolean(document.querySelector('.tf-icon-picker.open,.tf-icon-sheet.tf-v102-detached-open'));
-const entryOpportunity = () => !entryShown && !!entry.getCreative();
+const entryOpportunity = () => !entryShown && !!entry.getCreative() && !entryClosed;
 const canEnter = () => entryOpportunity() && canPresent() && !choosing() && !interaction.isOpen();
 async function showEntry() {
   if (!await entry.start(canEnter)) return false;
   entryShown = true;
   if(entry.isSponsored())entrySponsoredShown=true;
+  finishEntryWindow();
   return true;
 }
 async function showInteraction() {
-  const canShow = () => interactionArmed && canPresent() && !choosing() && !entry.isRunning() && (entryShown || !entryInventoryPending);
+  const canShow = () => !document.getElementById('tfEntryCover') && interactionArmed && canPresent() && !choosing() && !entry.isRunning() && (entryShown || !entryInventoryPending);
   if (readCount() < REQUIRED_TAPS || !await interaction.start(canShow)) return false;
   interactionArmed = false;
   setCount(0);
@@ -1221,7 +1254,7 @@ function scheduleVerticalAds() {
 window.TaskFlowEntryAdV56 = {
   spec: Object.freeze({...adSpec, displaySeconds: HOLD_MS / 1000, imageFormats: ['jpg','jpeg','png','webp','gif']}),
   setCreative: entry.setCreative, show: showEntry, close: entry.close,
-  getCreative: entry.getCreative, isRunning: entry.isRunning, isSponsored: entry.isSponsored, isPromo: entry.isPromo, canFinishOffline: entry.canFinishOffline, hasShown: () => entrySponsoredShown,
+  getCreative: entry.getCreative, isRunning: entry.isRunning, isSponsored: entry.isSponsored, isPromo: entry.isPromo, canFinishOffline: entry.canFinishOffline, hasShown: () => entrySponsoredShown || entryClosed,
 };
 window.TaskFlowInteractionAdV57 = {
   spec: Object.freeze({...adSpec, requiredInteractions: REQUIRED_TAPS, minimumDisplaySeconds: HOLD_MS / 1000,
@@ -1233,7 +1266,7 @@ window.TaskFlowInteractionAdV57 = {
 
 function captureTap(event) {
   const target = event.composedPath?.()[0] || event.target;
-  if (!event.isTrusted || event.detail < 1 || !available() || entry.isOpen() || interaction.isOpen() ||
+  if (document.getElementById('tfEntryCover') || !event.isTrusted || event.detail < 1 || !available() || entry.isOpen() || interaction.isOpen() ||
       target?.closest?.('#tfPermissionGateT52,#tfEntryAdV56,#tfInteractionAdV57,.tf50-ad-slot')) return;
   interactionArmed = !target?.closest?.('select,input:is([type="file"],[type="date"],[type="time"],[type="color"],[type="datetime-local"],[type="month"],[type="week"]),.date-field-premium,#tfProfilePhotoChange');
   setCount(Math.min(readCount() + 1, REQUIRED_TAPS));
@@ -1255,7 +1288,8 @@ new MutationObserver(scheduleVerticalAds).observe(document.documentElement, {
 window.addEventListener('pageshow', event => {
   if (event.persisted && !entry.isOpen()) {
     entryShown = false;entrySponsoredShown=false;
-    entryInventoryPending=true;
+    entryClosed=false;entryInventoryPending=true;
+    if(window.__tfEntryCover&&!document.getElementById('tfEntryCover')){document.head.insertAdjacentHTML('beforeend',window.__tfEntryCover);startEntryWindow()}
     document.dispatchEvent(new Event('taskflow:entry-ad-reentered'));
   }
   scheduleVerticalAds();
