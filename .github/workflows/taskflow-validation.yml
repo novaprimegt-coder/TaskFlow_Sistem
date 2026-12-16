@@ -86,7 +86,7 @@ jobs:
           const runtimeSource=activeParts.map(read).join('');
           assert.ok(!runtimeSource.includes('const TF_T38_ICON_LIBRARY_JS=')&&runtimeSource.includes('TaskFlowIconsV158.install'),'El selector debe utilizar vectores locales');
           assert.ok(adsRuntime.includes('function promoLink(placement)')&&bridge.includes('enableUnfilledVerticalPromos'),'Falta la promoción de inventario disponible');
-          // V12.20: el ingreso solo muestra anuncios reales; la interacción conserva su reserva.
+          assert.ok(root.includes('SPLASH_MS=10000') && root.includes('window.__tfEntryReady'),'Inicio único de diez segundos');
           const promoBody=bridge.match(/function enableUnfilledVerticalPromos\(placement, creative\) \{([\s\S]*?)\n\}/)?.[1];
           assert.ok(promoBody,'Falta selección de anuncios verticales');
           const promoTest=new Function('catalog','lastRefresh','lastError','navigator','placement','checkedSlots',
@@ -96,15 +96,15 @@ jobs:
             promoTest(catalog,ready?1:0,'',{onLine:true},placement,
               checked?new Set([placement]):new Set(),()=>current,creative,()=>permitted,
               {TaskFlowAdsV50:{setPromoReady:(_,value)=>{actual=value},setEntryInventoryPending:value=>{actualPending=value}}},()=>true,state,{dispatchEvent:e=>{released=e.type==='taskflow:entry-unavailable'}});
-            assert.equal(released,placement==='entry'&&ready&&current&&!creative&&!catalog.length,'Cierre de ingreso inesperado');
+            assert.equal(released,false,'Cierre de ingreso inesperado');
             assert.equal(actual,expected,'Promoción vertical inesperada: '+placement);
             assert.equal(actualPending,pending,'Estado de inventario inesperado: '+placement);
           }
           expectPromo('entry',{ready:false,pending:true});
           expectPromo('entry',{state:'pending',current:false,pending:true});
-          expectPromo('entry',{pending:false});
+          expectPromo('entry',{pending:false,expected:true});
           expectPromo('entry',{catalog:[{placement:'entry'}],pending:true});
-          expectPromo('entry',{catalog:[{placement:'entry'}],checked:true,pending:false});
+          expectPromo('entry',{catalog:[{placement:'entry'}],checked:true,pending:false,expected:true});
           expectPromo('entry',{catalog:[{placement:'entry'}],checked:true,creative:true,pending:false});
           expectPromo('entry',{permitted:false,current:false,pending:false});
           const placement='interaction';

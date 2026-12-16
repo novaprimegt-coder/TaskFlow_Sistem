@@ -39,8 +39,10 @@ body{min-height:100dvh}
 #tfSplashSlats canvas{display:block;width:100%;height:100%;pointer-events:none}
 .tfSplashWave{position:absolute;z-index:3;left:50%;top:50%;width:24px;height:24px;box-sizing:border-box;border:2px solid rgba(115,246,255,.96);border-radius:50%;pointer-events:none;box-shadow:0 0 15px 3px rgba(12,226,249,.74),inset 0 0 10px rgba(176,83,255,.75);background:radial-gradient(circle,rgba(8,232,248,.23),rgba(127,62,255,.12) 45%,transparent 70%);transform:translate(-50%,-50%) scale(.3);animation:tfSplashTouchWave .93s ease-out forwards}
 @keyframes tfSplashTouchWave{0%{opacity:.96;transform:translate(-50%,-50%) scale(.3)}34%{opacity:.85}100%{opacity:0;transform:translate(-50%,-50%) scale(10)}}
+</style>
+<style id="tfMeterStyles">
 /* The existing printed meter is fully covered by this ONE real meter. */
-.tfSplashMeter{position:absolute;z-index:4;top:54.55%;left:12.6%;width:74.8%;height:3.55%;display:flex;align-items:center;gap:3%;padding:0 2%;border:1px solid rgba(38,173,226,.58);border-radius:999px;background:linear-gradient(90deg,#06365a 0%,#081c3a 79%,#06213d 100%);box-shadow:0 0 10px rgba(18,169,240,.17),inset 0 0 9px #0009;box-sizing:border-box;pointer-events:none}
+.tfSplashMeter{position:absolute;z-index:4;top:54.48%;left:12.4%;width:75.2%;height:3.72%;display:flex;align-items:center;gap:3%;padding:0 2%;border:1px solid rgba(38,173,226,.58);border-radius:999px;background:linear-gradient(90deg,#06365a 0%,#081c3a 79%,#06213d 100%);box-shadow:0 0 10px rgba(18,169,240,.17),inset 0 0 9px #0009;box-sizing:border-box;pointer-events:none}
 .tfSplashTrack{display:block;position:relative;flex:1;min-width:0;height:49%;min-height:5px;overflow:hidden;border:1px solid #246797;border-radius:999px;background:#07132c;box-shadow:inset 0 1px 4px #000a}
 #tfSplashFill{display:block;width:100%;height:100%;border-radius:inherit;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg,#00ebed,#168dfe 26%,#7845fa 55%,#f044ce 80%,#ffc87b);box-shadow:0 0 10px rgba(21,212,250,.83);will-change:transform}
 #tfSplashPercent{min-width:10%;text-align:right;color:#f5fdff;font:900 clamp(10px,3.2cqw,21px)/1 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 0 6px #00b3f657}
@@ -69,8 +71,6 @@ body{min-height:100dvh}
 'use strict';
 const boot=document.getElementById('tfBoot');
 const splash=document.getElementById('tfSplash');
-const splashFill=document.getElementById('tfSplashFill');
-const splashPct=document.getElementById('tfSplashPercent');
 const splashMeter=document.getElementById('tfSplashMeter');
 try {
  if (!window.TaskFlowPoliciesV161.isAccepted()) {
@@ -85,22 +85,62 @@ try {
  boot.classList.add('error');
  return;
 }
-// Las dos reconstrucciones del documento conservan la misma portada. La
-// última se retira al abrir el anuncio o al resolver que no se puede mostrar.
-const cover='<style id="tfEntryCover">'+
- 'html:before{content:"";position:fixed;inset:0;z-index:2147483600;background:#030814 url("./taskflow-loading-fhd-1080x1920.webp") center/contain no-repeat;touch-action:none}'+
+// El porcentaje impreso en el fondo debe quedar cubierto en los tres
+// documentos. Conservar el último valor real al reconstruir la interfaz.
+splash.dataset.phase='loading';
+splashMeter.removeAttribute('aria-hidden');
+const cover='<style id="tfEntryCover">'+document.getElementById('tfMeterStyles').textContent+
+ '#tfEntryProgress[hidden]{display:grid!important;place-items:center;position:fixed;inset:0;z-index:2147483647;background:#030814;touch-action:none}'+
+ '#tfEntryProgress>div{width:min(100vw,56.25vh);width:min(100vw,56.25dvh);aspect-ratio:9/16;position:relative;container-type:inline-size;background:url("./taskflow-loading-fhd-1080x1920.webp") center/contain no-repeat}'+
  'html,body{overflow:hidden!important;overscroll-behavior:none!important}'+
  'body>.wrap{visibility:hidden!important;pointer-events:none!important}'+
- 'html:has(#boot.error):before{display:none}'+
+ 'body:has(#boot.error) #tfEntryProgress[hidden]{display:none!important}'+
  '</style>';
 window.__tfEntryCover=cover;
-splash.dataset.phase='loading';
-const setProgress=value=>{
- splashFill.style.transform='scaleX('+(value/100)+')';
- splashPct.textContent=value+'%';splashMeter.setAttribute('aria-valuenow',String(value));
+// Un solo reloj sobrevive a las dos reconstrucciones del documento.
+const SPLASH_MS=10000,start=performance.now();
+let frame,progress=0,mounted=false,complete=null;
+function paintProgress(){
+ const meter=document.getElementById('tfSplashMeter');
+ const elapsed=performance.now()-start;
+ // Reservar los últimos fotogramas para que el 100 % llegue a verse.
+ progress=Math.max(progress,Math.min(mounted?100:99,elapsed*100/(SPLASH_MS-120)));
+ if(meter){
+  const n=String(Math.floor(progress));
+  meter.querySelector('#tfSplashFill').style.transform='scaleX('+(progress/100)+')';
+  if(meter.getAttribute('aria-valuenow')!==n){
+   meter.querySelector('#tfSplashPercent').textContent=n+'%';
+   meter.setAttribute('aria-valuenow',n);
+  }
+ }
+ if(progress===100&&complete){
+  const finish=complete;complete=null;
+  requestAnimationFrame(()=>setTimeout(finish,Math.max(0,SPLASH_MS-(performance.now()-start))));
+ }else if(progress<99||mounted)frame=requestAnimationFrame(paintProgress);
+}
+const setProgress=window.__tfProgress=()=>{
+ cancelAnimationFrame(frame);
+ paintProgress();
 };
-splashMeter.removeAttribute('aria-hidden');
-let completed=0;
+setProgress();
+window.__tfEntryMarkup=()=>'<div id="tfEntryProgress" hidden><div>'+(document.getElementById('tfSplashMeter')||splashMeter).outerHTML+'</div></div>';
+window.__tfPrepareEntry=()=>{
+ window.__tfEntryReady=new Promise(resolve=>{
+  document.addEventListener('DOMContentLoaded',()=>{
+   complete=()=>{
+    if(!window.TaskFlowEntryAdV56){
+     window.__tfEntryTimedOut=true;
+     document.getElementById('tfEntryCover')?.remove();
+     document.getElementById('tfEntryProgress')?.remove();
+    }
+    resolve();
+   };
+   mounted=true;
+   setProgress();
+  },{once:true});
+ });
+};
+
 const warm=new Map();
 window.__tfWarmCore=warm;
 async function warmResource(path){
@@ -135,7 +175,7 @@ try{
  const texts=new Array(parts.length);
  let next=0;
  async function loadPart(p){
-   const version=p==='t57/runtime-00.txt'?'?v=177-aprendizaje-clics':/^t57\/runtime-0[012]\.txt$/.test(p)?'?v=63-no-splash-assets-20261106':p==='t57/runtime-06.txt'?'?v=173-perfil-editable-autenticacion-reg206':p==='t57/runtime-24.txt'?'?v=192-rutinas-reloj-cierre-age199-reg206-profile207-chromatic210-modals211-center-anime212-polish-visual214-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-priority-v12-15-quality-v12-16-entry-v12-20-rotation-v12-21-strict-v12-22-fhd-v12-23-range-v12-25-retry-v12-26-entry':p==='t57/runtime-03.txt'?'?v=192-rutinas-inicio-cierre':p==='t57/runtime-19.txt'?'?v=195-iconos-precision-age199-avatar201-v202-profile207-discipline208-center209-location214-monitor215-alert216-registry-v1-ads-multi-placement-v12-3-late-delivery-v12-6-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-priority-v12-15-quality-v12-16-entry-v12-20-rotation-v12-21-strict-v12-22-fhd-v12-23-range-v12-25-retry-v12-26-entry':p==='t57/runtime-09.txt'?'?v=158-vector-catalog-20261111':'?v=57-ads21-paypal6-dailyfix1';
+   const version=p==='t57/runtime-00.txt'?'?v=177-aprendizaje-clics':/^t57\/runtime-0[012]\.txt$/.test(p)?'?v=63-no-splash-assets-20261106':p==='t57/runtime-06.txt'?'?v=173-perfil-editable-autenticacion-reg206':p==='t57/runtime-24.txt'?'?v=192-rutinas-reloj-cierre-age199-reg206-profile207-chromatic210-modals211-center-anime212-polish-visual214-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-priority-v12-15-quality-v12-16-entry-v12-20-rotation-v12-21-strict-v12-22-fhd-v12-23-range-v12-25-retry-v12-26-entry-v12-27-drive':p==='t57/runtime-03.txt'?'?v=192-rutinas-inicio-cierre':p==='t57/runtime-19.txt'?'?v=195-iconos-precision-age199-avatar201-v202-profile207-discipline208-center209-location214-monitor215-alert216-registry-v1-ads-multi-placement-v12-3-late-delivery-v12-6-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-priority-v12-15-quality-v12-16-entry-v12-20-rotation-v12-21-strict-v12-22-fhd-v12-23-range-v12-25-retry-v12-26-entry-v12-27-drive':p==='t57/runtime-09.txt'?'?v=158-vector-catalog-20261111':'?v=57-ads21-paypal6-dailyfix1';
    const url='./'+p+version;
    for(let attempt=0;attempt<2;attempt++){
      const controller=new AbortController();
@@ -157,13 +197,13 @@ try{
      const i=next++;
      if(i>=parts.length)return;
      texts[i]=await loadPart(parts[i]);
-     setProgress(Math.floor(++completed*100/parts.length));
+     setProgress();
    }
  }
  await Promise.all(Array.from({length:Math.min(6,parts.length)},()=>worker()));
- const html=texts.join('').replace('<head>','<head>'+cover);
+ const html=texts.join('').replace('<head>',()=>'<head>'+cover)
+  .replace('<body>',()=>'<body>'+window.__tfEntryMarkup());
  if(!html.toLowerCase().includes('<!doctype html>')||!html.includes('TF_T57')||!/<\/html>\s*$/i.test(html))throw new Error('INVALID');
- setProgress(100);
  endSplash();
  document.open();document.write(html);document.close();
 }catch(error){console.warn('TaskFlow: fallo de arranque',error&&error.message||error);endSplash();boot.hidden=false;boot.classList.add('error')}

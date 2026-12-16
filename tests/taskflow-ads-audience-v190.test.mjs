@@ -95,17 +95,18 @@ test("TaskFlow interpreta los tres formatos por creativo y conserva campañas hi
  assert.equal(context.normalizeCampaign({...c,ads:[{...c.ads[1],placement:"invalid"}]}).length,0);
 });
 
-test("el ingreso sin creativo no abre publicidad y solo muestra un anuncio patrocinado",async()=>{
+test("el ingreso espera al final de la portada y solo abre un anuncio",async()=>{
  const src=read("taskflow-ads-runtime-v157.js");
  new Script(src);
  const start=src.indexOf("const entryOpportunity ="),end=src.indexOf("async function showInteraction()",start);
  assert.ok(start>=0&&end>start);
  let creative=null,sponsored=false;
- const context={entryClosed:false,finishEntryWindow(){},entryShown:false,entrySponsoredShown:false,entry:{getCreative:()=>creative,start:async can=>can(),isSponsored:()=>sponsored},interaction:{isOpen:()=>false},canPresent:()=>true,choosing:()=>false};
+ const context={splashPending:true,promoReady:new Set(),entryClosed:false,finishEntryWindow(){},entryShown:false,entrySponsoredShown:false,entry:{getCreative:()=>creative,start:async can=>can(),isSponsored:()=>sponsored},interaction:{isOpen:()=>false},canPresent:()=>true,choosing:()=>false};
  runInNewContext(src.slice(start,end),context);
  assert.equal(await context.showEntry(),false);assert.equal(context.entryShown,false);assert.equal(context.entrySponsoredShown,false);
  assert.equal(await context.showEntry(),false);
  creative={src:"https://example.test/ad.jpg"};sponsored=true;
+ assert.equal(await context.showEntry(),false);context.splashPending=false;
  assert.equal(await context.showEntry(),true);assert.equal(context.entrySponsoredShown,true);
  assert.equal(await context.showEntry(),false);
 });
@@ -177,7 +178,7 @@ test("caché multimedia completa, acotada, compartida y sin alterar originales",
  assert.match(read("taskflow-ads-bridge.js"),/TaskFlowAdsV50\.prepareBanner\(ad\)/);
 });
 
-test("V12.20: ingreso sin promoción de relleno; interacción no queda bloqueada",()=>{
+test("Ingreso con promoción propia si falta inventario, sin bloquear interacción",()=>{
  const src=read("taskflow-ads-runtime-v157.js"),bridge=read("taskflow-ads-bridge.js");
  new Script(src);new Script(bridge);
  const start=src.indexOf("function setEntryInventoryPending("),end=src.indexOf("let showTimer",start);
@@ -186,14 +187,14 @@ test("V12.20: ingreso sin promoción de relleno; interacción no queda bloqueada
  runInNewContext(src.slice(start,end)+"\nthis.pending=()=>entryInventoryPending;",ctx);
  assert.equal(ctx.pending(),true);
  ctx.setEntryInventoryPending(false);assert.equal(ctx.pending(),false);assert.equal(scheduled,1);
- assert.match(src,/placement !== 'entry' && promosEnabled/);
- assert.match(src,/const node=await pending.promise/);
- assert.match(src,/const entryOpportunity = \(\) => !entryShown && !!entry.getCreative/);
+ assert.match(src,/promosEnabled && promoReady.has/);
+ assert.match(src,/await pending.promise/);
+ assert.match(src,/!splashPending && .*entry.getCreative.*promoReady.has/);
  assert.match(src,/entryShown \|\| !entryInventoryPending/);
  assert.doesNotMatch(src,/entryFallbackDue|ENTRY_AD_GRACE_MS/);
  assert.match(bridge,/recentCreativeKeys:\[\]/);
  assert.match(bridge,/rememberVisibleCreative\(ad,slot\)/);
- assert.match(bridge,/setPromoReady\('entry',false\)/);
+ assert.match(bridge,/setPromoReady\('entry',!pending && !creative/);
 });
 test("desconexión conserva únicamente el anuncio visible, aprobado y preparado de la misma cuenta",()=>{
  const src=read("taskflow-ads-bridge.js");
@@ -343,11 +344,42 @@ test("Una vez abierta la página, un ingreso tardío no bloquea ni desplaza el c
  let timer,reveals=0,creative={src:"mock"};
  const ctx={window:{TaskFlowAdsV50:{refresh(){}}},navigator:{onLine:true},paidNoAds:()=>false,
   entry:{isRunning:()=>false,isSponsored:()=>false,setCreative:c=>creative=c,getCreative:()=>creative},
-  requestAnimationFrame:f=>f(),Event,document:{getElementById:()=>({remove:()=>reveals++}),addEventListener(){},dispatchEvent(){}},
+  requestAnimationFrame:f=>f(),Event,document:{getElementById:id=>id==='tfEntryCover'?{remove:()=>reveals++}:null,addEventListener(){},dispatchEvent(){}},
   setTimeout:f=>{timer=f;return 1},clearTimeout(){},scheduleVerticalAds(){}};
  runInNewContext(src.slice(start,end)+src.slice(src.indexOf("const entryOpportunity ="),src.indexOf("const canEnter ="))+
   "\nthis.ready=entryOpportunity;this.pending=()=>entryInventoryPending;",ctx);
  assert.equal(ctx.ready(),true);timer();assert.equal(creative,null);
  creative={src:"late"};ctx.setEntryInventoryPending(true);timer();
  assert.equal(ctx.ready(),false);assert.equal(ctx.pending(),false);assert.equal(reveals,1);
+});
+
+test("La promoción de ingreso se muestra una sola vez y no es una impresión de cliente",async()=>{
+ const src=read("taskflow-ads-runtime-v157.js");
+ const context={splashPending:false,promoReady:new Set(['entry']),entryClosed:false,entryShown:false,
+  entrySponsoredShown:false,entry:{getCreative:()=>null,start:async can=>can(),isSponsored:()=>false},
+  interaction:{isOpen:()=>false},canPresent:()=>true,choosing:()=>false,finishEntryWindow(){}};
+ runInNewContext(src.slice(src.indexOf("const entryOpportunity ="),src.indexOf("async function showInteraction()")),context);
+ assert.equal(await context.showEntry(),true);
+ assert.equal(context.entrySponsoredShown,false);
+ assert.equal(await context.showEntry(),false);
+ assert.match(src,/visible && playing && !showingPromo && !reportedVisible/);
+});
+
+test("La portada sobrevive al cambio de documento, muestra 100 y termina a los diez segundos",async()=>{
+ const src=read("index.html");
+ let now=0,frame,completeTime,mounted;
+ const values=[];
+ const bar={getAttribute:()=>String(values.at(-1)),setAttribute:(_,v)=>values.push(Number(v)),querySelector:()=>({style:{}})};
+ const ctx={window:{TaskFlowEntryAdV56:{}},performance:{now:()=>now},
+  document:{getElementById:()=>bar,addEventListener:(_,cb)=>mounted=cb},
+  requestAnimationFrame:fn=>{frame=fn;return 1},cancelAnimationFrame(){},
+  setTimeout:(fn,ms)=>{completeTime=now+ms;fn()}};
+ runInNewContext(src.slice(src.indexOf('const SPLASH_MS='),src.indexOf('const warm=new Map()')),ctx);
+ ctx.window.__tfPrepareEntry();
+ now=4000;frame();mounted();
+ now=8350;ctx.window.__tfProgress();assert.equal(values.at(-1),84);
+ now=9500;frame();now=9890;frame();now=9906;frame();
+ await ctx.window.__tfEntryReady;
+ assert.equal(completeTime,10000);assert.equal(values.at(-1),100);
+ assert.deepEqual(values,[...new Set(values)].sort((a,b)=>a-b));
 });

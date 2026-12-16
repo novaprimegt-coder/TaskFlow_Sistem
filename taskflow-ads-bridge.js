@@ -711,9 +711,8 @@ function enableUnfilledVerticalPromos(placement, creative) {
  const selectionChecked = !eligible || checkedSlots.has(placement) || !audienceIsCurrent();
  if(placement==='entry'){
   const pending=!catalogChecked||audienceState==='pending'||(eligible&&!checkedSlots.has(placement)&&audienceIsCurrent());
-  if(lastRefresh>0&&!eligible&&!creative&&audienceIsCurrent())document.dispatchEvent(new Event('taskflow:entry-unavailable'));
   window.TaskFlowAdsV50.setEntryInventoryPending?.(pending);
-  window.TaskFlowAdsV50.setPromoReady('entry',false);
+  window.TaskFlowAdsV50.setPromoReady('entry',!pending && !creative && canShowPromo(placement,placement));
   return;
  }
  window.TaskFlowAdsV50.setPromoReady(placement,

@@ -1045,12 +1045,13 @@ function createVerticalAd({placement, id, part}) {
   }
 
   async function start(canStart) {
-    const allowPromo = () => placement !== 'entry' && promosEnabled && promoReady.has(placement);
+    const allowPromo = () => promosEnabled && promoReady.has(placement);
     if (starting || media || (!creative && !allowPromo()) || !canStart()) return false;
     starting = true;
     try {
       if (placement === 'entry') {
         try { await window.TaskFlowNoAds?.waitForStatus?.(2500); } catch (_) {}
+        if(window.__tfEntryReady)await window.__tfEntryReady;
       }
       if (!canStart()) return false;
       const selected = creative;
@@ -1061,15 +1062,22 @@ function createVerticalAd({placement, id, part}) {
       }
       const pending=preparedMedia||prepareAdMedia(selected);
       preparedMedia=pending;
-      // El ingreso espera exclusivamente el creativo patrocinado autorizado.
-      const node=await pending.promise;
+      // Al concluir la portada solo se puede mostrar material ya decodificado.
+      const node=placement==='entry' && window.__tfEntryReady && !pending.ready
+        ? null : await pending.promise;
       if(preparedMedia===pending)preparedMedia=null;
       if (creative !== selected || !canStart()) {
         disposeMedia(node);
         return false;
       }
       if (!node) {
+        pending.cancel();
         creative = null;
+        if(placement==='entry' && allowPromo()){
+          document.dispatchEvent(new CustomEvent('taskflow:ad-media-rejected',{detail:{placement,src:selected.src}}));
+          showMedia(promoLink(placement),{promo:true,ctaLabel:'Crear campaña'});
+          return true;
+        }
         document.dispatchEvent(new CustomEvent('taskflow:ad-media-rejected', {
           detail: {placement, src: selected.src},
         }));
@@ -1123,7 +1131,8 @@ function createVerticalAd({placement, id, part}) {
     if(placement==='entry'&&creative&&!media&&!starting&&!preparedMedia&&!document.hidden&&promosEnabled&&canShowAds()){
       const selected=creative,pending=prepareAdMedia(selected);
       preparedMedia=pending;
-      void pending.promise.then(()=>{
+      void pending.promise.then(node=>{
+        pending.ready=!!node;
         if(preparedMedia===pending&&creative===selected&&!media)scheduleVerticalAds();
       });
     }
@@ -1160,12 +1169,15 @@ const adSpec = {
 // ya entregada si el servidor o el video responden después del plazo.
 let entryClosed=window.__tfEntryTimedOut===true,entryTimer=0;
 let entryInventoryPending=true;
-function revealApp(){
+let splashPending=Boolean(window.__tfEntryReady);
+async function revealApp(){
+ if(window.__tfEntryReady)await window.__tfEntryReady;
  const cover=document.getElementById('tfEntryCover');
  if(!cover)return;
  window.TaskFlowAdsV50.refresh();
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
   cover.remove();
+  document.getElementById('tfEntryProgress')?.remove();
   document.dispatchEvent(new Event('taskflow:home-visible'));
  }));
 }
@@ -1182,15 +1194,30 @@ function startEntryWindow(){
  const ready=()=>{
   if(entryClosed)return;
   if(navigator.onLine===false||paidNoAds())return finishEntryWindow();
-  entryTimer=setTimeout(finishEntryWindow,12000);
+  if(!splashPending){
+   entryTimer=setTimeout(finishEntryWindow,12000);
+   return;
+  }
+  // Resolver una sola vez. Mientras se ve la portada el puente precarga el anuncio.
+  window.__tfEntryReady.then(()=>{
+   splashPending=false;
+   if(entryClosed)return;
+   if(!canPresent()||choosing()||navigator.onLine===false)return finishEntryWindow();
+   setPromoReady('entry',true);
+   entryTimer=setTimeout(finishEntryWindow,500);
+   void showEntry();
+  });
  };
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
 }
 startEntryWindow();
-document.addEventListener('taskflow:entry-unavailable',finishEntryWindow);
+document.addEventListener('taskflow:entry-unavailable',()=>{
+ if(paidNoAds()||navigator.onLine===false)return finishEntryWindow();
+ setPromoReady('entry',true);
+});
 document.addEventListener('taskflow:noads-status-updated',()=>{if(paidNoAds())finishEntryWindow()});
 let entryShown = false, entrySponsoredShown = false;
-// No se presenta una promoción de relleno durante el ingreso.
+// Una promoción propia no genera impresiones patrocinadas.
 function setEntryInventoryPending(value){
   entryInventoryPending=!entryClosed&&Boolean(value);
   if(!entryInventoryPending||entryClosed)scheduleVerticalAds();
@@ -1213,7 +1240,7 @@ let interactionArmed = readCount() === REQUIRED_TAPS;
 
 const promoReady = new Set();
 function setPromoReady(placement, ready) {
-  if (placement === 'entry') return;
+  if (placement === 'entry' && entryClosed) return;
   if (ready) {
     promoReady.add(placement);
     scheduleVerticalAds();
@@ -1224,7 +1251,7 @@ const available = () => promosEnabled && !document.hidden && !permissionsOpen() 
 const canPresent = () => available() && !document.documentElement.classList.contains('tf-paypal-noads-checking');
 const choosing = () => window.TaskFlowSelectsV159?.isOpen() ||
   Boolean(document.querySelector('.tf-icon-picker.open,.tf-icon-sheet.tf-v102-detached-open'));
-const entryOpportunity = () => !entryShown && !!entry.getCreative() && !entryClosed;
+const entryOpportunity = () => !entryClosed && !entryShown && !splashPending && (!!entry.getCreative() || promoReady.has('entry'));
 const canEnter = () => entryOpportunity() && canPresent() && !choosing() && !interaction.isOpen();
 async function showEntry() {
   if (!await entry.start(canEnter)) return false;
@@ -1286,10 +1313,13 @@ new MutationObserver(scheduleVerticalAds).observe(document.documentElement, {
   attributes: true, attributeFilter: ['class'],
 });
 window.addEventListener('pageshow', event => {
-  if (event.persisted && !entry.isOpen()) {
+  if (event.persisted && !entry.isOpen() && !splashPending) {
     entryShown = false;entrySponsoredShown=false;
-    entryClosed=false;entryInventoryPending=true;
-    if(window.__tfEntryCover&&!document.getElementById('tfEntryCover')){document.head.insertAdjacentHTML('beforeend',window.__tfEntryCover);startEntryWindow()}
+    entryClosed=false;entryInventoryPending=true;promoReady.delete('entry');entry.setCreative(null);
+    if(window.__tfEntryCover&&!document.getElementById('tfEntryCover')){
+     document.head.insertAdjacentHTML('beforeend',window.__tfEntryCover);
+     startEntryWindow();
+    }
     document.dispatchEvent(new Event('taskflow:entry-ad-reentered'));
   }
   scheduleVerticalAds();
@@ -1303,6 +1333,7 @@ setTimeout(() => {
   if (window.TaskFlowADS || !promosEnabled || !canShowAds()) return;
   for (const id of BANNER_IDS) renderBanner(id, null);
   setEntryInventoryPending(false);
+  setPromoReady('entry',true);
   setPromoReady('interaction', true);
 }, 15000);
 scheduleVerticalAds();
