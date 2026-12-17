@@ -374,7 +374,6 @@ function adEligible(ad) {
 
 // Eventos de anuncios servidos. Los clics e impresiones se cuentan en el servidor.
 // Los contadores NO representan personas únicas, compras ni conversiones externas.
-const ANALYTICS_URL='https://taskflow-ads-media.vercel.app/api/analytics';
 let analyticsSession='',analyticsTrackingBound=false;
 const activeVerticalAds={entry:null,interaction:null};
 const impressionSeen=new Map(),impressionConfirmations=new Map();
@@ -395,7 +394,7 @@ function analyticsSessionId(){
  }
  return analyticsSession;
 }
-// Diagnóstico local y agregado, separado de las métricas de eventos almacenados en Vercel.
+// Diagnóstico agregado local. Los eventos se confirman solo en el servicio de entrega.
 // Nunca se considera una petición enviada como una impresión o clic confirmado.
 const ANALYTICS_DIAG_KEY='taskflow_ads_analytics_delivery_v1';
 function telemetryDiagnostic(kind,state,error){
@@ -449,8 +448,6 @@ function recordAdEvent(type,ad,slot){
   // El servidor deduplica por evento y selección incluso si se perdió la primera respuesta.
   const payload=JSON.stringify({...base,event:type});
   await confirmAdEvent(payload,type==='click');
-  void fetch(ANALYTICS_URL,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',keepalive:true,
-   headers:{'Content-Type':'application/json'},body:payload}).catch(()=>{});
   telemetryDiagnostic(type,'acknowledged');
  })();
  if(type==='impression'){
