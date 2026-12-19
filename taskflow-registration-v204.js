@@ -9,7 +9,10 @@ const ageValid=n=>Number.isInteger(n)&&n>=13&&n<=120;
 let geoEpoch=0,detected=null,inflight=null,detecting=false,adultBefore=false;
 const newGenders=['male','female'];
 let preparing=null;
+function adsSelected(){return document.querySelector('[name=tfAccountType]:checked')?.value==='ads'}
+const adsNotice={ok:false,message:'Usa el formulario de ADS para registrar tu cuenta de publicidad.'};
 function readForm(){
+ if(adsSelected())return adsNotice;
  const age=Number($('tf203Age')?.value),gender=$('tf203Gender')?.querySelector('input:checked')?.value;
  if(!ageValid(age))return {ok:false,message:'Indica una edad entre 13 y 120 años.'};
  if(!newGenders.includes(gender))return {ok:false,message:'Selecciona Masculino o Femenino.'};
@@ -95,6 +98,7 @@ function requireRegionNotice(){
  if(!dialog.open){try{dialog.showModal()}catch(_){toggle.focus()}}
 }
 async function prepare(){
+ if(adsSelected())return adsNotice;
  const initial=readForm();
  if(initial.ok)return initial;
  const age=Number($('tf203Age')?.value),gender=$('tf203Gender')?.querySelector('input:checked')?.value;
@@ -123,14 +127,65 @@ function mount(pane,actions){
  if(!pane?.isConnected||!actions||actions.parentNode!==pane||$('tf203Fields'))return;
  const label=document.querySelector('label[for="tfProfileName"]');if(label)label.textContent='Nombres';
  const wrap=document.createElement('div');wrap.id='tf203Fields';
- wrap.innerHTML='<fieldset class="tf205-gender"><legend>Tipo de cuenta</legend><div class="tf205-gender-options"><label><input type="radio" name="tfAccountType" value="personal" checked><span>Personal</span></label><label><input type="radio" name="tfAccountType" value="business"><span>Business</span></label></div><small id="tfAccountHelp">Solo agenda, hábitos, tareas y compras. Cada cuenta tiene un único uso.</small></fieldset>'+
+ wrap.innerHTML='<fieldset class="tf205-gender"><legend>Tipo de cuenta</legend><div class="tf205-gender-options"><label><input type="radio" name="tfAccountType" value="personal" checked><span>Personal</span></label><label><input type="radio" name="tfAccountType" value="business"><span>Business</span></label><label><input type="radio" name="tfAccountType" value="ads"><span>ADS</span></label></div><small id="tfAccountHelp">Solo agenda, hábitos, tareas y compras. Cada cuenta tiene un único uso.</small></fieldset>'+
  '<div class="tf-profile-field"><label for="tf203Age">Edad</label><input id="tf203Age" type="number" min="13" max="120" step="1" required inputmode="numeric" placeholder="Tu edad"></div>'+
  '<fieldset id="tf203Gender" class="tf205-gender"><legend>Género</legend><div class="tf205-gender-options"><label><input type="radio" name="tf205Gender" value="male"><span>Masculino</span></label><label><input type="radio" name="tf205Gender" value="female"><span>Femenino</span></label></div></fieldset>'+
  '<div class="tf-profile-field"><label for="tf203Country">País (automático)</label><input id="tf203Country" readonly value="No disponible"></div>'+
  '<div class="tf-profile-field"><label for="tf203Region">Departamento o región (automático)</label><input id="tf203Region" readonly value="No disponible"></div>'+
  '<label class="tf203-consent tf205-location"><input id="tf203Locate" type="checkbox" disabled> <span>Detección automática de región</span></label><button id="tf205Detect" type="button" disabled>Detectar ubicación</button><small id="tf203GeoNote" role="status"></small>';
  pane.insertBefore(wrap,actions);
- wrap.addEventListener('change',e=>{if(e.target.name==='tfAccountType')$('tfAccountHelp').textContent=e.target.value==='business'?'Solo creación y venta de productos en Guatemala. Sin agenda ni compras.':'Solo agenda, hábitos, tareas y compras. Cada cuenta tiene un único uso.'});
+ const choices=wrap.firstElementChild;
+ choices.id='tfAccountChoices';
+ pane.prepend(choices);
+ const style=document.createElement('style');
+ style.textContent=`
+ #tf130119CreatePanel #tfAccountChoices{border:0;padding:0;margin:0 0 16px;min-width:0;color:#ebf7ff}
+ #tfAccountChoices legend{font:700 14px system-ui;margin-bottom:9px}
+ #tfAccountChoices .tf205-gender-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ #tfAccountChoices .tf205-gender-options label{display:grid!important;place-items:center;position:relative;min-width:0;min-height:46px;padding:0!important;margin:0!important;color:#c8d9f1!important;background:#122542;border:1px solid #426282;border-radius:13px;cursor:pointer;font:700 12px system-ui!important}
+ #tfAccountChoices label input[type=radio]{position:absolute!important;opacity:0;width:100%!important;height:100%!important;margin:0!important;inset:0;cursor:pointer}
+ #tfAccountChoices .tf205-gender-options label:has(:checked){background:linear-gradient(135deg,#0d5566,#12375c);border-color:#56ecdd;color:white!important;box-shadow:inset 0 -3px #56ecdd}
+ #tfAccountChoices label:focus-within{outline:2px solid #ffdf86;outline-offset:1px}
+ #tfAccountHelp{display:block;color:#bdd5eb;margin-top:9px;font:13px/1.45 system-ui}
+ #tfProfileOverlay #tfProfileAuthForm #tf130119CreatePanel.tfAdsSelected>:not(#tfAccountChoices):not(#tfAdsSignup),#tf130119CreatePanel:not(.tfAdsSelected)>#tfAdsSignup{display:none!important}
+ #tfAdsSignup{min-width:0;color:#b8ddef;font:14px/1.5 system-ui}
+ #tfAdsSignup iframe{display:block;border:0;background:transparent;width:100%;height:900px;color-scheme:dark}
+ #tfAdsSignup a{color:#74efe7;text-decoration:underline}
+ `;
+ document.head.append(style);
+ const slot=document.createElement('div');
+ slot.id='tfAdsSignup';pane.append(slot);
+ let frame;
+ function choose(){
+   const type=choices.querySelector(':checked').value;
+   pane.classList.toggle('tfAdsSelected',type==='ads');
+   $('tfAccountHelp').textContent={
+    personal:'Solo agenda, hábitos, tareas y compras. Cada cuenta tiene un único uso.',
+    business:'Solo creación y venta de productos en Guatemala. Sin agenda ni compras.',
+    ads:'Solo publicidad para tu marca o para terceros. Usa un correo distinto al de Personal o Business.'
+   }[type];
+   if(type!=='ads'||frame)return;
+   const url='https://novaprimegt-coder.github.io/TaskFlow_ADS_Manager/?registro=taskflow';
+   const status=document.createElement('div');
+   status.setAttribute('role','status');status.textContent='Cargando registro de ADS…';
+   frame=document.createElement('iframe');
+   frame.title='Crear cuenta ADS';frame.src=url;frame.referrerPolicy='no-referrer';
+   const fallback=document.createElement('a');
+   fallback.href=url;fallback.textContent='Abrir registro en ADS Manager';
+   slot.append(status,frame,fallback);
+   const timer=setTimeout(()=>{status.textContent='Si el formulario tarda, abre el registro en ADS Manager.';slot.prepend(fallback)},12000);
+   frame.addEventListener('load',()=>{
+     try{
+       const box=frame.contentDocument?.querySelector('html.tfSignup #authView .auth-box');
+       if(!box)return;
+       clearTimeout(timer);status.remove();
+       const resize=()=>{if(box.offsetHeight)frame.style.height=Math.ceil(box.getBoundingClientRect().height+24)+'px'};
+       new ResizeObserver(resize).observe(box);resize();
+     }catch(_){/* El enlace directo sigue disponible. */}
+   });
+ }
+ choices.addEventListener('change',choose);
+ choose();
  $('tf203Age').addEventListener('input',updateAge);
  $('tf203Locate').addEventListener('change',()=>{if(!$('tf203Locate').checked)clearGeo();updateAge()});
  $('tf205Detect').addEventListener('click',()=>void detect());
@@ -168,6 +223,7 @@ async function flush(){
  const job={uid,promise:null};job.promise=(async()=>{try{if(await save(uid,data)){if(user()?.uid===uid&&localStorage.getItem(PREFIX+uid)===JSON.stringify(data))localStorage.removeItem(PREFIX+uid);return true}return false}catch(_){return false}finally{if(inflight===job)inflight=null}})();inflight=job;return job.promise;
 }
 async function saveNew(form){
+ if(form.accountType==='ads')return false;
  const uid=user()?.uid;if(!uid||!ageValid(form.age)||!newGenders.includes(form.gender))return false;
  const allow=form.age>=18&&form.locationConsent===true;
  if(form.age>=18&&(!allow||!validRegion(form)))return false;
