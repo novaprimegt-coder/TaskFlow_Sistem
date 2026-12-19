@@ -4,7 +4,7 @@ import vm from 'node:vm';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const css=read('taskflow-visual-v214.css'),runtime=read('t57/runtime-19.txt'),boot=read('t57/runtime-24.txt');
 assert.ok(boot.includes("assetUrl('taskflow-visual-v214.css')+'&release=214'"));
-assert.ok(boot.includes("assetUrl('taskflow-registration-v204.js')+'&release=214-region'"));
+assert.ok(boot.includes("assetUrl('taskflow-registration-v204.js')+'&release=217-availability'"));
 assert.ok(read('taskflow-offline-sw.js').includes('"taskflow-visual-v214.css"'));
 assert.ok(!/v48-day|v79-recovery-state|\.kpi-value\s*\{/.test(css),'No sustituir los estados cromáticos existentes');
 assert.ok(css.includes('prefers-reduced-motion:reduce'));

@@ -1,10 +1,11 @@
 import { fresh,sql,act,draft } from './fixtures.mjs'
+import { standard, commercial } from './signup-model.mjs'
 import { workspace } from '../accounts.mjs'
 import assert from 'node:assert/strict'
 try {
   await fresh()
   const choices = ['personal','business','ads']
-  const race = await Promise.allSettled(choices.map(k=>workspace(sql,'new_user',k)))
+  const race = await Promise.allSettled(choices.map(k=>workspace(sql,'new_user',k,k==='personal'?standard:k==='business'?commercial:undefined)))
   assert.equal(race.filter(x=>x.status==='fulfilled').length,1)
   for (const [u,kind] of [['otro','personal'],['aula','business'],['ads','ads']]) {
     assert.equal((await workspace(sql,u)).kind,kind)

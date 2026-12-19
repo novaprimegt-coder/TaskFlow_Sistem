@@ -34,7 +34,7 @@ export async function fresh() {
   await db.unsafe(
     'create table public.taskflow_ads_advertiser_enrollment(owner_uid text primary key,registration_country text);create table public.taskflow_admin_registered_users(uid text);create table public.taskflow_ads_registered_users(uid text);create table public.taskflow_ads_drive_uploads(owner_uid text);create role tf_test_only;create role service_role;create table public.taskflow_ads_delivery_campaigns(campaign_id text,owner_uid text,is_eligible boolean);create table public.taskflow_ads_delivery_selections(selection_token uuid,campaign_id text,creative_id text,click_at timestamptz);',
   )
-  for (const f of ['001.sql', '002-ads.sql', '003-free-communities.sql', '004-business.sql','005-exclusive.sql'])
+  for (const f of ['001.sql', '002-ads.sql', '003-free-communities.sql', '004-business.sql','005-exclusive.sql','006-signup.sql'])
     await db.unsafe(await readFile(new URL('../' + f, import.meta.url), 'utf8'))
   await db.end()
   await sql`update tf_gt.policy set communities=true,sales=true,withdrawals=true,promotions=true,channel='direct',terms='Acceso personal. Solicita revisión desde Mis compras.',receiver='Banco de ejemplo · 00000000',support='Soporte de TaskFlow',release_days=0,retention_days=15,periods=array['once','month','year']`

@@ -1,3 +1,4 @@
+import { schedule, brand } from './signup-flow.mjs'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import {fileURLToPath} from 'node:url'
@@ -17,11 +18,13 @@ try {
       return Response.json({business:true,enabled:true})
     }
   })
-  await p.addScriptTag({path:fileURLToPath(new URL('../../../taskflow-registration-v204.js',import.meta.url))})
+  for(const file of ['services/communities/signup.js','taskflow-account-setup.js','taskflow-registration-v204.js'])await p.addScriptTag({path:fileURLToPath(new URL('../../../'+file,import.meta.url))})
+  await schedule(p)
   await p.fill('#tf203Age','24')
   await p.check('[name=tf205Gender][value=male]')
   for (const type of ['personal','business']) {
     await p.check('[name=tfAccountType][value='+type+']')
+    if(type==='business')await brand(p)
     assert.equal(await p.evaluate(async()=>{
       const api=window.TaskFlowRegistrationV204
       const data=await api.prepare()

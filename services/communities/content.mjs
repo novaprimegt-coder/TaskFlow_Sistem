@@ -122,11 +122,17 @@ export async function content(c) {
     const routines = me.business ? [] : await s`select e.*,a.ends,v.data->>'title' title,v.data->>'kind' kind,
      (select count(*)::int from progress p where p.uid=e.uid and p.item=e.item and p.cycle=e.cycle and done and exists(select 1 from jsonb_array_elements(v.data->'lessons') l where l->>'id'=p.activity::text)) completed,
      (select min((l->>'day')::int) from jsonb_array_elements(v.data->'lessons') l where not exists(select 1 from progress p where p.uid=e.uid and p.item=e.item and p.cycle=e.cycle and done and p.activity::text=l->>'id')) as "day",
+     (select jsonb_object_agg(d,m) from (select l->>'day' d,sum((l->>'minutes')::int) m
+       from jsonb_array_elements(v.data->'lessons') l group by l->>'day') durations) as "dayMinutes",
      (v.data->'lessons'->-1->>'day')::int total,jsonb_array_length(v.data->'lessons') activities
      from enrollment e join access_now a using(uid,item) join versions v on (v.id,v.version)=(e.item,a.version)
      where e.uid=${u} order by e.pinned desc,e.updated desc`
     const habits = me.business ? [] :
       await s`select p.item,p.activity,p.done,p.rev,p.cycle,l->>'name' name from progress p join enrollment e using(uid,item,cycle) join access_now a using(uid,item) join versions v on(v.id,v.version)=(p.item,a.version) cross join jsonb_array_elements(v.data->'lessons') l where p.uid=${u} and p.linked and l->>'id'=p.activity::text`
+    for (const r of routines) {
+      r.minutes=Number(r.dayMinutes?.[r.day] || 0)
+      delete r.dayMinutes
+    }
     return {
       business: me.business,
       badgeEnabled: !!ops.businessPay,
@@ -186,6 +192,8 @@ export async function content(c) {
   if (a === 'creator') {
     check(gt && cfg.communities)
     return {
+      brand: (await s`select profile->>'name' as name,profile->>'slogan' as slogan,profile->>'activity' as activity
+        from signup_profiles where uid=${u} and kind='business'`)[0],
       description: me.description,
       premium: !!me.premium_source?.trim() && me.premium_until > new Date(),
       verified: !!(await s`select 1 from sellers where uid=${u}`).length,

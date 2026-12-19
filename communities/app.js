@@ -709,6 +709,8 @@
   }
   function plan(id, e, ends) {
     const d = e.schedule || {}
+    const duration = home.routines.find(r => r.item === id)?.minutes
+    const suggestion = window.TaskFlowAccountSetup?.suggestion(home.routines, id, duration)
     return [
       'Plan de práctica',
       hint(
@@ -724,17 +726,19 @@
           .join('') +
         '</section>' +
         hint('Los días sin práctica cuentan como descanso. No se modifican tus hábitos.') +
+        (suggestion ? hint(suggestion) : '') +
         primary('Guardar plan', async () => {
           const time = val('time'),
             days = Array.from({ length: 7 }, (_, i) => i).filter((i) => on('d' + i))
           if (on('remind') && !days.length) throw Error('Selecciona tus días de práctica')
-          if (
-            home.routines.some(
-              (x) => x.item !== id && x.schedule.time === time && days.some((d) => x.schedule.days?.includes(d)),
-            ) &&
-            !confirm('Hay otra rutina a esa hora. ¿Conservar ambos horarios?')
+          const overlap = home.routines.some(
+            (x) => x.item !== id && !x.paused && x.schedule.time === time && days.some((d) => x.schedule.days?.includes(d)),
           )
-            return
+          const conflict = !on('pause') && time && days.length && duration &&
+            window.TaskFlowAccountSetup?.conflicts(home.routines, id, time, days, duration)
+          if (conflict) {
+            if (!confirm('Ese bloque coincide con otra actividad o reduce tu descanso esta semana. ¿Quieres guardar este horario de todos modos?')) return
+          } else if (overlap && !confirm('Hay otra rutina a esa hora. ¿Conservar ambos horarios?')) return
           await api('plan', {
             id,
             cycle: e.cycle,
@@ -804,6 +808,7 @@
       'Detalle ' + (['colección', 'rutina'].includes(d.kind) ? 'de la ' : 'del ') + d.kind,
       banner(d.kind === 'grupo' ? 'circle' : 'learning',
         `<div class="kicker">${esc(d.topic)}</div>${title(d.title)}${sellerLine(d)}`) +
+        (d.slogan ? hint(d.slogan) : '') + (d.activity ? hint(d.activity) : '') +
         (d.bio ? hint(d.bio) : '') +
         (x.cover ? button('Ver portada', (b) => media(b, x.cover)) : '') +
         (x.result && x.result !== d.title ? `<p>${esc(x.result)}</p>` : '') +
@@ -811,6 +816,8 @@
         (x.duration
           ? `<div class="metrics"><div>${icon('calendar')}<strong>${x.duration} ${x.duration === 1 ? 'día' : 'días'} de práctica</strong></div><div>${icon('clock')}<strong>${x.minutes} ${x.minutes === 1 ? 'minuto' : 'minutos'} el primer día</strong></div></div>`
           : '') +
+        (x.minutes && !owned && window.TaskFlowAccountSetup?.suggestion
+          ? hint(window.TaskFlowAccountSetup.suggestion(home.routines, id, x.minutes)) : '') +
         (x.items.length
           ? card(
               '<strong>Incluye</strong>' +
@@ -1444,6 +1451,7 @@
         button('Cerrar sesión',exitSeller) +
         verification() + section('Cuenta de creador') +
         '<details><summary>Perfil público</summary>' +
+        (c.brand ? hint(c.brand.name) + hint(c.brand.slogan) + hint(c.brand.activity) : '') +
         hint(home.handle) +
         area('bio', 'Descripción', c.description) +
         button('Guardar descripción', async () => {

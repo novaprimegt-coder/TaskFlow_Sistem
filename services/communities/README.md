@@ -1,6 +1,12 @@
 # Comunidades y rutinas de TaskFlow en Guatemala
 
-Interfaz 12.33 de Comunidades GT. Se mantienen las cuentas existentes. Los controles de publicación y dinero empiezan desactivados.
+Interfaz 12.34 de Comunidades GT. Se mantienen las cuentas existentes. Los controles de publicación y dinero empiezan desactivados.
+
+## Registro de cuentas en la versión 12.34
+
+Personal permite revisar la disponibilidad antes de crear la cuenta y ajustarla después en «Perfil → Mi disponibilidad». Business requiere una empresa o un emprendimiento, el nombre visible de la marca, su eslogan, su actividad, la declaración de representación y la aceptación independiente de ambas condiciones de comisión.
+
+El despliegue de esta versión incluye la migración `006-signup.sql` y el módulo compartido `signup.js`. Consulta [la guía de registro y verificación](../../docs/registro-v1234.md) antes de publicar el cliente. La configuración de ventas y retiros se conserva.
 
 ## Operación
 

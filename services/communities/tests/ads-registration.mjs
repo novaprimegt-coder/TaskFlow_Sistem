@@ -1,3 +1,4 @@
+import { schedule } from './signup-flow.mjs'
 import { chromium } from 'playwright'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -45,6 +46,7 @@ try {
  await p.locator('#tfEntryAdV56[open] button').first().click({timeout:17000})
  await p.evaluate(()=>{TaskFlowFirebase.openProfile();document.getElementById('tf13051CreateTab').click()})
  const tab=k=>p.locator('#tfAccountChoices label').filter({hasText:k}).click()
+ await schedule(p)
  await p.locator('#tfProfileName').fill('Autora')
  assert.equal(await p.locator('#tfAdsSignup iframe').count(),0)
  await tab('ADS')

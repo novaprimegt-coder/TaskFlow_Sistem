@@ -1,7 +1,7 @@
 // Supabase Edge. Firebase is the only browser identity. Deploy with built-in Supabase JWT check off.
 import postgres from 'npm:postgres@3.4.7'
 import { createRemoteJWKSet, jwtVerify } from 'npm:jose@6.1.0'
-import { workspace, permit } from './accounts.mjs'
+import { workspace, permit, saveAvailability } from './accounts.mjs'
 import { service } from './core.mjs'
 import { check } from './common.mjs'
 import { openFreeProfile } from './region.mjs'
@@ -114,7 +114,8 @@ Deno.serve(async (req) => {
     try {
       const [row] = await db`select 1 from tf_gt.policy where singleton
         and to_regprocedure('public.tf_gt_target(text,text,uuid,integer,text,uuid,text,text)') is not null`
-      return response({ ok: !!row }, row ? 200 : 503)
+      const [ready] = await db`select to_regclass('tf_gt.signup_profiles') is not null as installed`
+      return response({ ok: !!row, signup: ready?.installed ? 1 : 0 }, row ? 200 : 503)
     } catch {
       return response({ ok: false }, 503)
     }
@@ -157,9 +158,11 @@ Deno.serve(async (req) => {
     if (action !== 'upload' && size > 220000) return response({}, 413)
     check((claims?.payload.firebase as {sign_in_provider?:string}|undefined)?.sign_in_provider !== 'anonymous')
     if (action === 'account') {
-      return response(await workspace(db, uid, input?.register))
+      return response(await workspace(db, uid, input?.register, input?.setup))
     }
-    const account = await workspace(db, uid)
+    if (action === 'availability') return response(await saveAvailability(db, uid, input))
+    const [account] = await db`select kind from tf_gt.account_roles where uid=${uid}`
+    check(account, 'Completa el registro de la cuenta')
     permit(account.kind, action, input || {})
     if (action === 'home' || action === 'promotions' || action === 'checkTarget') {
       await openFreeProfile(db, uid, claims?.payload, async () => {

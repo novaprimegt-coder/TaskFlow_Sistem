@@ -8,19 +8,26 @@ const genders=['female','male','other','undisclosed'];
 const ageValid=n=>Number.isInteger(n)&&n>=13&&n<=120;
 let geoEpoch=0,detected=null,inflight=null,detecting=false,adultBefore=false;
 const newGenders=['male','female'];
-let preparing=null;
+let preparing=null,details=null;
+function selected(){return document.querySelector('[name=tfAccountType]:checked')?.value||'personal'}
+function genderValue(){return selected()==='business'?'undisclosed':$('tf203Gender')?.querySelector('input:checked')?.value}
+function genderAllowed(gender,type){return type==='business'?gender==='undisclosed':newGenders.includes(gender)}
+function visibleName(){return details?.name()||''}
 function adsSelected(){return document.querySelector('[name=tfAccountType]:checked')?.value==='ads'}
 const adsNotice={ok:false,message:'Usa el formulario de ADS para registrar tu cuenta de publicidad.'};
 function readForm(){
  if(adsSelected())return adsNotice;
- const age=Number($('tf203Age')?.value),gender=$('tf203Gender')?.querySelector('input:checked')?.value;
+ const age=Number($('tf203Age')?.value),gender=genderValue();
  if(!ageValid(age))return {ok:false,message:'Indica una edad entre 13 y 120 años.'};
- if(!newGenders.includes(gender))return {ok:false,message:'Selecciona Masculino o Femenino.'};
+ if(!genderAllowed(gender,selected()))return {ok:false,message:'Selecciona Masculino o Femenino.'};
  const locationConsent=age>=18&&$('tf203Locate')?.checked===true&&!!detected?.country&&!!detected?.region;
  if(age>=18&&!locationConsent)return {ok:false,message:detecting?'Espera a que termine la detección de tu región.':'Activa la detección y confirma tu país y departamento para continuar.'};
  const accountType=document.querySelector('[name=tfAccountType]:checked')?.value||'personal';
  if(accountType==='business'&&(!locationConsent||detected.country!=='GT'))return {ok:false,message:'Business requiere una región confirmada en Guatemala. Puedes elegir Personal para continuar.'};
- return {ok:true,accountType,age,gender,locationConsent,country:locationConsent?detected.country:'',region:locationConsent?detected.region:''};
+ if(!details)return {ok:false,message:'Falta el formulario. Vuelve a abrir TaskFlow.'};
+ let setup;
+ try{setup=details.read()}catch(e){return {ok:false,message:e.message}}
+ return {ok:true,accountType,setup,age,gender,locationConsent,country:locationConsent?detected.country:'',region:locationConsent?detected.region:''};
 }
 function validRegion(v){
  const country=String(v?.country_code||v?.country||'').trim().toUpperCase(),region=String(v?.region||'').trim();
@@ -100,9 +107,9 @@ function requireRegionNotice(){
 async function prepare(){
  if(adsSelected())return adsNotice;
  const initial=readForm();
- if(initial.ok)return initial;
- const age=Number($('tf203Age')?.value),gender=$('tf203Gender')?.querySelector('input:checked')?.value;
- if(!ageValid(age)||!newGenders.includes(gender)||age<18)return initial;
+ if(initial.ok||detected)return initial;
+ const age=Number($('tf203Age')?.value),gender=genderValue();
+ if(!ageValid(age)||!genderAllowed(gender,selected())||age<18)return initial;
  if(!$('tf203Locate')?.checked){requireRegionNotice();return initial;}
  if(preparing)return preparing;
  if(detecting)return initial;
@@ -137,6 +144,7 @@ function mount(pane,actions){
  const choices=wrap.firstElementChild;
  choices.id='tfAccountChoices';
  pane.prepend(choices);
+ details=window.TaskFlowAccountSetup?.mount(pane,choices);
  const style=document.createElement('style');
  style.textContent=`
  #tf130119CreatePanel #tfAccountChoices{border:0;padding:0;margin:0 0 16px;min-width:0;color:#ebf7ff}
@@ -148,6 +156,13 @@ function mount(pane,actions){
  #tfAccountChoices label:focus-within{outline:2px solid #ffdf86;outline-offset:1px}
  #tfAccountHelp{display:block;color:#bdd5eb;margin-top:9px;font:13px/1.45 system-ui}
  #tfProfileOverlay #tfProfileAuthForm #tf130119CreatePanel.tfAdsSelected>:not(#tfAccountChoices):not(#tfAdsSignup),#tf130119CreatePanel:not(.tfAdsSelected)>#tfAdsSignup{display:none!important}
+ #tfProfileOverlay #tfProfileAuthForm #tf130119CreatePanel.tfSettingUp>:not(#tfAccountChoices):not(#tfAccountDetails),
+ #tfProfileOverlay #tfProfileAuthForm #tf130119CreatePanel.tfBrand #tf203Gender,
+ #tfProfileOverlay #tfProfileAuthForm #tf130119CreatePanel.tfBrand>.tf-profile-field:has(#tfProfileName),
+ #tfProfileOverlay #tfProfileAuthForm #tf130119CreatePanel #tfAccountDetails[hidden]{display:none!important}
+ #tfAccountDetails,#tfAvailability{grid-column:1/-1;min-width:0;width:100%;display:block}
+ #tfAvailability{margin-bottom:12px}
+ #tfAvailability[hidden]{display:none!important}
  #tfAdsSignup{min-width:0;color:#b8ddef;font:14px/1.5 system-ui}
  #tfAdsSignup iframe{display:block;border:0;background:transparent;width:100%;height:900px;color-scheme:dark}
  #tfAdsSignup a{color:#74efe7;text-decoration:underline}
@@ -159,9 +174,12 @@ function mount(pane,actions){
  function choose(){
    const type=choices.querySelector(':checked').value;
    pane.classList.toggle('tfAdsSelected',type==='ads');
+   pane.classList.toggle('tfBrand',type==='business');
+   choices.closest('section')?.querySelector('label[for="tf203Age"]')?.replaceChildren(type==='business'?'Edad del responsable (18 años o más)':'Edad');
+   details?.choose(type);
    $('tfAccountHelp').textContent={
     personal:'Solo agenda, hábitos, tareas y compras. Cada cuenta tiene un único uso.',
-    business:'Solo creación y venta de productos en Guatemala. Sin agenda ni compras.',
+    business:'Cuenta comercial en Guatemala. Para uso personal, elige Personal.',
     ads:'Solo publicidad para tu marca o para terceros. Usa un correo distinto al de Personal o Business.'
    }[type];
    if(type!=='ads'||frame)return;
@@ -209,7 +227,9 @@ async function save(uid,data){
    for(const action of ['home']){
      if(user()?.uid!==uid)return false;
      const result=await fetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,input:{key:crypto.randomUUID()}}),signal:AbortSignal.timeout(12000)});
-     if(!result.ok||!(await result.json())[action==='home'?'enabled':'business'])return false;
+     if(!result.ok)return false;
+     const account=await result.json();
+     if(!account.enabled||!account.business)return false;
    }
    document.dispatchEvent(new CustomEvent('taskflow:business'));
  }
@@ -224,11 +244,17 @@ async function flush(){
 }
 async function saveNew(form){
  if(form.accountType==='ads')return false;
- const uid=user()?.uid;if(!uid||!ageValid(form.age)||!newGenders.includes(form.gender))return false;
+ const uid=user()?.uid;if(!uid||!ageValid(form.age)||!genderAllowed(form.gender,form.accountType))return false;
  const allow=form.age>=18&&form.locationConsent===true;
  if(form.age>=18&&(!allow||!validRegion(form)))return false;
  const data={accountType:form.accountType,gender:form.gender,locationConsent:allow,country:allow&&/^[A-Z]{2}$/.test(form.country)?form.country:'',region:allow&&typeof form.region==='string'&&form.region.length<=100?form.region:''};
  try{localStorage.setItem(PREFIX+uid,JSON.stringify(data));return await flush()}catch(_){try{return await save(uid,data)}catch(_){return false}}
+}
+function reset(){
+ const age=$('tf203Age');if(age)age.value='';
+ const gender=$('tf203Gender')?.querySelector(':checked');if(gender)gender.checked=false;
+ adultBefore=false;clearGeo();updateAge();
+ window.TaskFlowAccountSetup?.reset()
 }
 function mountRegistration(){
  const pane=$('tf130119CreatePanel');
@@ -243,6 +269,6 @@ function start(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void flush()});
  void flush();
 }
-window.TaskFlowRegistrationV204=Object.freeze({mount,readForm,prepare,getOwnRegion,saveNew,flush});
+window.TaskFlowRegistrationV204=Object.freeze({mount,readForm,prepare,getOwnRegion,saveNew,flush,visibleName,reset});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
