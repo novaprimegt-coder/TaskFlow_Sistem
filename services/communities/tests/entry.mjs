@@ -11,7 +11,7 @@ const ads = process.env.TF_ADS_REPO
 const root = 'https://novaprimegt-coder.github.io/TaskFlow_Sistem/'
 const media = join(process.env.TF_TEST_MEDIA, 'taskflow-ad-vertical.png')
 const uid = 'alumno0'
-const browser = await chromium.launch({ headless: true, args: ['--autoplay-policy=no-user-gesture-required'] })
+const browser = await chromium.launch({ headless: true, executablePath:process.env.CHROMIUM_PATH || undefined, args: ['--autoplay-policy=no-user-gesture-required'] })
 try {
   await fresh()
   const item = await publish({})

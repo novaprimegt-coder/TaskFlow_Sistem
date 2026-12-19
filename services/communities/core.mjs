@@ -3,6 +3,7 @@ import { content } from './content.mjs'
 import { finance } from './finance.mjs'
 import { groups, member } from './groups.mjs'
 
+import { badge } from './business.mjs'
 const read = new Set(
   'home catalog promotions creator library saves detail lesson wallet purchases receipt operations groups group chat ranking notices reports media stats checkTarget'.split(
     ' ',
@@ -14,6 +15,16 @@ const fingerprint = ({ key, code, challenge, ...rest }) =>
 
 async function dispatch(c) {
   const { s, u, p, a, gt, me, ops, mfa, staff, cfg } = c
+  if (a === 'business') {
+    check(gt && cfg.communities)
+    await s`update people set business=true where uid=${u}`
+    return { business:true }
+  }
+  if (a === 'startBadge' || a === 'confirmBadge') return badge(c)
+  if (['creator','bio','bank'].includes(a) ||
+      (['publish','save'].includes(a) && p.data?.kind !== 'grupo') ||
+      (a === 'upload' && ['lesson','cover'].includes(p.purpose)))
+    check(me.business, 'Necesitas una cuenta Business para crear productos')
   if (a === 'challenge') {
     check(sensitive.has(p.op) && me.mfa_key && ops.send, 'Activa la verificación adicional')
     if (['verifyBank', 'inspect', 'transfer'].includes(p.op))

@@ -34,7 +34,7 @@ export async function fresh() {
   await db.unsafe(
     'create role tf_test_only;create role service_role;create table public.taskflow_ads_delivery_campaigns(campaign_id text,owner_uid text,is_eligible boolean);create table public.taskflow_ads_delivery_selections(selection_token uuid,campaign_id text,creative_id text,click_at timestamptz);',
   )
-  for (const f of ['001.sql', '002-ads.sql', '003-free-communities.sql'])
+  for (const f of ['001.sql', '002-ads.sql', '003-free-communities.sql', '004-business.sql'])
     await db.unsafe(await readFile(new URL('../' + f, import.meta.url), 'utf8'))
   await db.end()
   await sql`update tf_gt.policy set communities=true,sales=true,withdrawals=true,promotions=true,channel='direct',terms='Acceso personal. Solicita revisión desde Mis compras.',receiver='Banco de ejemplo · 00000000',support='Soporte de TaskFlow',release_days=0,retention_days=15,periods=array['once','month','year']`
@@ -52,7 +52,7 @@ export async function fresh() {
   ]) {
     const country = uid === 'viaje' ? 'MX' : 'GT',
       pro = uid === 'aula'
-    await sql`insert into tf_gt.people(uid,handle,account_country,channel_country,channel,reviewed,premium_source,premium_until,identity_verified,staff,mfa_key) values(${uid},${pro ? 'Aula Norte' : uid},${country},'GT','direct',true,'synthetic',${pro ? new Date(Date.now() + 86400000) : null},${pro},${['operador', 'equipo'].includes(uid) ? ['finance', 'identity', 'support', 'ads'] : []},'ficticio')`
+    await sql`insert into tf_gt.people(uid,business,handle,account_country,channel_country,channel,reviewed,premium_source,premium_until,identity_verified,staff,mfa_key) values(${uid},${['aula','normal'].includes(uid)},${pro ? 'Aula Norte' : uid},${country},'GT','direct',true,'synthetic',${pro ? new Date(Date.now() + 86400000) : null},${pro},${['operador', 'equipo'].includes(uid) ? ['finance', 'identity', 'support', 'ads'] : []},'ficticio')`
   }
   await sql`insert into tf_gt.verification(uid,bank,kind,last4,state,sealed,expires) values('aula','Banco de ejemplo','Ahorros','4821','current','synthetic',now()+interval '1 day')`
 }

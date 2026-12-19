@@ -109,6 +109,12 @@
   const card = (s, cls = 'card') => `<section class="${cls}">${s}</section>`
   const title = (t) => `<h2>${esc(t)}</h2>`
   const hint = (t) => `<small>${esc(t)}</small>`
+  const sellerLine = d => hint(d.seller) + (d.badge ?
+    '<span class="bizBadge" title="Suscripción Business activa">✓ Business verificado</span>' : '')
+  const formatPicker = value => '<fieldset class="formats"><legend>Tipo de contenido</legend>' +
+    Object.entries({ curso:'Curso', rutina:'Rutina', colección:'Colección', grupo:'Comunidad' }).map(([key,text]) =>
+      `<label><input type="radio" name="kind" value="${key}" ${value === key ? 'checked' : ''}><span>${icon(kindIcon(key))}${text}</span></label>`
+    ).join('') + '</fieldset>'
   const input = (name, text, value = '', attr = '') =>
     `<label>${esc(text)}<input name="${name}" value="${esc(value)}" ${attr}></label>`
   const area = (name, text, value = '') =>
@@ -119,7 +125,7 @@
     `<label>${esc(text)}<select name="${name}">${Object.entries(values)
       .map(([k, v]) => `<option value="${esc(k)}" ${value === k ? 'selected' : ''}>${esc(v)}</option>`)
       .join('')}</select></label>`
-  const stylesheet = `<link rel="stylesheet" href="${new URL('styles.css?v=2', base)}">`
+  const stylesheet = `<link rel="stylesheet" href="${new URL('styles.css?v=business1', base)}">`
   const brand = `<span class="brand" aria-hidden="true"><svg viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path fill="#090926" d="M12 1 22 7v12l-10 6L2 19V7Z"/><path d="M7 9h10M7 13h7M7 17h10"/></svg><b>TaskFlow</b></span>`
   const host = document.createElement('tf-community-view')
   const root = host.attachShadow({ mode: 'open' })
@@ -128,7 +134,7 @@
     `<dialog aria-labelledby="heading"><header><div><button aria-label="Volver" id="back">${icon('back')}</button><div class="heading">${brand}<h1 tabindex="-1" id="heading"></h1></div><button aria-label="Cerrar" id="close">${icon('close')}</button></div></header><main></main><aside role="status" id="note"></aside></dialog>`
   const $ = (sel) => root.querySelector(sel),
     all = (sel) => Array.from(root.querySelectorAll(sel)),
-    val = (n) => $('[name="' + n + '"]')?.value || '',
+    val = (n) => ($('[name="' + n + '"]:checked') || $('[name="' + n + '"]'))?.value || '',
     on = (n) => !!$('[name="' + n + '"]')?.checked
   const dialog = $('dialog'),
     main = $('main')
@@ -386,9 +392,9 @@
       'tfGtProfile',
       document.getElementById('tfProfileUserBox'),
       allowed
-        ? (home.enabled ? communityLink + quick('creator', 'Panel de creador', 'create') : '') +
+        ? (home.enabled ? communityLink + quick('creator', home.business ? 'Panel de creador' : 'Cuenta Personal', 'create', home.business ? 'Business' : 'Conocer Business') : '') +
             quick('purchases', 'Mis compras', 'receipt') +
-            quick('wallet', 'Mis ganancias', 'wallet')
+            (home.business ? quick('wallet', 'Mis ganancias', 'wallet') : '')
         : retry ? communityLink : '',
       true,
     )
@@ -455,7 +461,13 @@
     }
   }
   async function updateProgress(p) {
-    const input = { key: uuid(), ...p }
+    const sellerLine = d => hint(d.seller) + (d.badge ?
+    '<span class="bizBadge" title="Suscripción Business activa">✓ Business verificado</span>' : '')
+  const formatPicker = value => '<fieldset class="formats"><legend>Tipo de contenido</legend>' +
+    Object.entries({ curso:'Curso', rutina:'Rutina', colección:'Colección', grupo:'Comunidad' }).map(([key,text]) =>
+      `<label><input type="radio" name="kind" value="${key}" ${value === key ? 'checked' : ''}><span>${icon(kindIcon(key))}${text}</span></label>`
+    ).join('') + '</fieldset>'
+  const input = { key: uuid(), ...p }
     if (!pending().length)
       try {
         return await api('progress', input)
@@ -511,9 +523,9 @@
       section('Actividad') +
         row('Mis compras', () => go(purchases), '', 'receipt') +
         row('Notificaciones', () => go(notices), '', 'bell') +
-        section('Creación y ganancias') +
-        (home.enabled ? row('Panel de creador', () => go(creator), '', 'create') : '') +
-        row('Mis ganancias', () => go(wallet), '', 'wallet') +
+        section(home.business ? 'Business' : 'Cuenta Personal') +
+        (home.enabled ? row(home.business ? 'Panel de creador' : 'Conocer Business', () => go(creator), '', 'create') : '') +
+        (home.business ? row('Mis ganancias', () => go(wallet), '', 'wallet') : '') +
         section('Ayuda') +
         row('Ayuda y reportes', () => go(support), '', 'help') +
         (home.staff.includes('finance') ? row('Operaciones', () => go(operations)) : '') +
@@ -786,7 +798,7 @@
     return [
       'Detalle ' + (['colección', 'rutina'].includes(d.kind) ? 'de la ' : 'del ') + d.kind,
       banner(d.kind === 'grupo' ? 'circle' : 'learning',
-        `<div class="kicker">${esc(d.topic)}</div>${title(d.title)}${hint(d.seller)}`) +
+        `<div class="kicker">${esc(d.topic)}</div>${title(d.title)}${sellerLine(d)}`) +
         (d.bio ? hint(d.bio) : '') +
         (x.cover ? button('Ver portada', (b) => media(b, x.cover)) : '') +
         (x.result && x.result !== d.title ? `<p>${esc(x.result)}</p>` : '') +
@@ -824,7 +836,7 @@
     return [
       'Confirmar compra',
       title(d.title) +
-        hint(d.seller) +
+        sellerLine(d) +
         card(
           pair('Precio total', Q(d.price)) +
             pair(label(d.mode), expiry(d)) +
@@ -1001,7 +1013,7 @@
       html += section('Accesos rápidos') +
         shortcut('Explorar catálogo', 'Grupos, cursos y rutinas', 'compass', () => replace(communities, 1)) +
         shortcut('Mis rutinas', 'Biblioteca y progreso', 'layers', () => go(library)) +
-        shortcut('Panel de creador', 'Crea y publica contenido', 'create', () => go(creator))
+        shortcut(home.business ? 'Panel de creador' : 'Conocer Business', 'Crea y vende cursos y rutinas', 'create', () => go(creator))
     } else if (tab === 1) {
       const rows = await api('catalog', {
         page: offset,
@@ -1026,7 +1038,7 @@
           const cost = d.owned ? 'Abrir' : d.price ? Q(d.price) : 'Gratis'
           return button(
             emblem(kindIcon(d.kind)) +
-            `<span class="grow"><span class="type">${esc(d.kind)} · ${esc(d.topic)}</span><strong>${esc(d.title)}</strong>${hint(d.seller)}</span><span class="price">${cost}</span>`,
+            `<span class="grow"><span class="type">${esc(d.kind)} · ${esc(d.topic)}</span><strong>${esc(d.title)}</strong>${sellerLine(d)}</span><span class="price">${cost}</span>`,
             () => go(detail, d.id), 'item offer', `data-offer="${i}"`,
           )
         }).join('') +
@@ -1393,7 +1405,32 @@
           .join(''),
     ]
   }
+  async function subscription(actionName) {
+    const result = await api(actionName)
+    if (result.link) return window.location.assign(result.link)
+    await refresh()
+    await render()
+    if (!result.paid) note(result.expired ? 'Suscripción terminada.' : 'Aún no se confirmó el pago.')
+  }
+  function verification() {
+    return card('<div class="kicker">BUSINESS · OPCIONAL</div>' +
+      title(home.badgePaid ? '✓ Business verificado' : 'Verifica tu cuenta') +
+      hint('USD 4 al mes · Renovación automática hasta cancelar en PayPal.') +
+      '<p>Tu insignia indica una suscripción activa y destaca tus productos en Explorar. No certifica tu identidad ni la calidad del contenido.</p>' +
+      (!home.badgeEnabled ? hint('Suscripciones en pausa. Puedes crear contenido sin la insignia.') :
+        (home.badgePaid ? '' : primary(home.badgePending ? 'Continuar en PayPal' : 'Suscribirme · USD 4 al mes', () => subscription('startBadge'))) +
+        (home.badgePending ? button('Comprobar suscripción', () => subscription('confirmBadge')) : '')), 'card business')
+  }
   async function creator() {
+    if (!home.business) return ['Cuenta Personal',
+      banner('learning', title('Tu espacio personal') + hint('Organiza tu agenda y tus tareas. Compra cursos y sigue rutinas.')) +
+      card(title('TaskFlow Business') + hint('Conserva tus compras y añade un panel para crear cursos, rutinas y colecciones. El cambio es gratuito. La verificación es opcional.') +
+        primary('Cambiar a Business gratis', async () => {
+          await api('business')
+          await refresh()
+          await render()
+        }), 'card business')]
+
     const c = await api('creator')
     return [
       'Panel de creador',
@@ -1407,7 +1444,7 @@
         (!c.periods.length
           ? '<p class="notice">' + icon('clock') + 'Las ventas están en pausa. Puedes guardar cursos con precio como borradores.</p>'
           : !c.verified ? '<p class="notice">' + icon('lock') + 'Verifica tu identidad y cuenta bancaria para vender. No necesitas Premium.</p>' : '') +
-        section('Cuenta de creador') +
+        verification() + section('Cuenta de creador') +
         '<details><summary>Perfil público</summary>' +
         hint(home.handle) +
         area('bio', 'Descripción', c.description) +
@@ -1487,12 +1524,7 @@
     return [
       'Crear contenido',
       section('Datos principales') +
-      '<section class="card">' + select(
-        'kind',
-        'Tipo',
-        { curso: 'Curso', rutina: 'Rutina', colección: 'Colección', grupo: 'Comunidad' },
-        d.kind,
-      ) +
+      '<section class="card">' + formatPicker(d.kind) +
         input('title', 'Título', d.title) +
         input('topic', 'Tema', d.topic) +
         area('result', 'Resultado esperado', d.result) +
@@ -1580,7 +1612,7 @@
           $('#reviewContent').textContent =
             val('kind') === 'grupo' ? 'Revisar grupo gratuito' : 'Continuar al precio'
         }
-        $('[name="kind"]').onchange = changeKind
+        all('[name="kind"]').forEach(el => el.onchange = changeKind)
         changeKind()
       },
     ]
@@ -2066,6 +2098,16 @@
     try {
       await flush()
       await refresh()
+      if (home.badgeEnabled && home.badgePending && !home.badgePaid && !location.hash.startsWith('#business')) {
+        api('confirmBadge').then(result => { if (result.paid && epoch === session) return refresh() }).catch(() => {})
+      }
+      if (home.enabled && home.business && location.hash.startsWith('#business') && !dialog.open) {
+        history.replaceState(history.state, '', location.pathname + location.search)
+        if (home.badgeEnabled && home.badgePending) {
+          await api('confirmBadge').then(refresh).catch(() => {})
+        }
+        await go(creator)
+      }
       const match = location.hash.match(/^#grupo=([a-f0-9-]{36})\.([a-f0-9-]{36})$/)
       if (match && !dialog.open && home.enabled) {
         history.replaceState(history.state, '', location.pathname + location.search)
@@ -2101,6 +2143,7 @@
   }
   document.addEventListener('taskflow:firebase-auth-changed', bind)
   window.addEventListener('online', bind)
+  document.addEventListener('taskflow:business', () => refresh().catch(() => {}))
   window.addEventListener('pageshow', bind)
   window.addEventListener('pagehide', close)
   window.addEventListener('hashchange', bind)

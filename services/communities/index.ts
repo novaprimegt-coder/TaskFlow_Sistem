@@ -43,7 +43,12 @@ async function gateway(route: string, body: unknown) {
   check(r.ok, 'Servicio de verificación no disponible', 503)
   return r
 }
+import { paypalBusiness } from './business.mjs'
+const client = Deno.env.get('TF_PAYPAL_CLIENT_ID')
+const secret = Deno.env.get('TF_PAYPAL_CLIENT_SECRET')
 const api = service(db, {
+  businessPay: /^P-[A-Z0-9]+$/.test(env('BUSINESS_PLAN')) && Deno.env.get('TF_PAYPAL_MODE') === 'live' && client && secret
+    ? paypalBusiness(client, secret, env('BUSINESS_PLAN')) : null,
   privateMedia: env('GATEWAY').startsWith('https://') && !!env('GATEWAY_TOKEN'),
   async seal(uid: string, v: unknown) {
     const iv = crypto.getRandomValues(new Uint8Array(12))

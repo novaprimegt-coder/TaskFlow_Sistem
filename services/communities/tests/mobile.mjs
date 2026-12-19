@@ -7,7 +7,7 @@ const files = fileURLToPath(new URL('../../../', import.meta.url))
 const shots = process.env.TF_EVIDENCE || '/tmp/tf-gt-shots'
 mkdirSync(shots, { recursive: true })
 const root = 'https://novaprimegt-coder.github.io/TaskFlow_Sistem/'
-const browser = await chromium.launch({ headless: true })
+const browser = await chromium.launch({ headless: true, executablePath:process.env.CHROMIUM_PATH || undefined })
 let p
 try {
   await fresh()
@@ -350,7 +350,8 @@ try {
   await sql`update tf_gt.people set mfa_key=null,channel=null where uid='alumno0'`
   await switchTo('alumno0')
   await click('Comunidades')
-  await click('Panel de creador')
+  await click('Conocer Business')
+  await click('Cambiar a Business gratis')
   await wait('Publica contenido gratuito')
   await click('Crear contenido')
   await p.locator('tf-community-view [name=title]').fill('Curso futuro')
@@ -367,7 +368,9 @@ try {
   console.log('PASS curso con precio guardado sin activar ventas ni publicar por error')
   assert.equal(await p.locator('tf-community-view').getByText('Identidad y banco').count(),0)
   await click('Crear contenido')
-  await p.locator('tf-community-view [name=kind]').selectOption('rutina')
+  await shot('13-formatos')
+  assert.equal(await p.locator('tf-community-view .formats input').count(),4)
+  await p.locator('tf-community-view .formats label').filter({hasText:'Rutina'}).click()
   await p.locator('tf-community-view [name=title]').fill('Estudio de diez minutos')
   await p.locator('tf-community-view [name=result]').fill('Leer todos los días')
   await click('Añadir actividad')

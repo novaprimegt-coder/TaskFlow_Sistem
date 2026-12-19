@@ -15,7 +15,9 @@ function readForm(){
  if(!newGenders.includes(gender))return {ok:false,message:'Selecciona Masculino o Femenino.'};
  const locationConsent=age>=18&&$('tf203Locate')?.checked===true&&!!detected?.country&&!!detected?.region;
  if(age>=18&&!locationConsent)return {ok:false,message:detecting?'Espera a que termine la detección de tu región.':'Activa la detección y confirma tu país y departamento para continuar.'};
- return {ok:true,age,gender,locationConsent,country:locationConsent?detected.country:'',region:locationConsent?detected.region:''};
+ const accountType=document.querySelector('[name=tfAccountType]:checked')?.value||'personal';
+ if(accountType==='business'&&(!locationConsent||detected.country!=='GT'))return {ok:false,message:'Business requiere una región confirmada en Guatemala. Puedes elegir Personal para continuar.'};
+ return {ok:true,accountType,age,gender,locationConsent,country:locationConsent?detected.country:'',region:locationConsent?detected.region:''};
 }
 function validRegion(v){
  const country=String(v?.country_code||v?.country||'').trim().toUpperCase(),region=String(v?.region||'').trim();
@@ -121,12 +123,14 @@ function mount(pane,actions){
  if(!pane?.isConnected||!actions||actions.parentNode!==pane||$('tf203Fields'))return;
  const label=document.querySelector('label[for="tfProfileName"]');if(label)label.textContent='Nombres';
  const wrap=document.createElement('div');wrap.id='tf203Fields';
- wrap.innerHTML='<div class="tf-profile-field"><label for="tf203Age">Edad</label><input id="tf203Age" type="number" min="13" max="120" step="1" required inputmode="numeric" placeholder="Tu edad"></div>'+
+ wrap.innerHTML='<fieldset class="tf205-gender"><legend>Tipo de cuenta</legend><div class="tf205-gender-options"><label><input type="radio" name="tfAccountType" value="personal" checked><span>Personal</span></label><label><input type="radio" name="tfAccountType" value="business"><span>Business</span></label></div><small id="tfAccountHelp">Agenda, tareas, rutinas y compras.</small></fieldset>'+
+ '<div class="tf-profile-field"><label for="tf203Age">Edad</label><input id="tf203Age" type="number" min="13" max="120" step="1" required inputmode="numeric" placeholder="Tu edad"></div>'+
  '<fieldset id="tf203Gender" class="tf205-gender"><legend>Género</legend><div class="tf205-gender-options"><label><input type="radio" name="tf205Gender" value="male"><span>Masculino</span></label><label><input type="radio" name="tf205Gender" value="female"><span>Femenino</span></label></div></fieldset>'+
  '<div class="tf-profile-field"><label for="tf203Country">País (automático)</label><input id="tf203Country" readonly value="No disponible"></div>'+
  '<div class="tf-profile-field"><label for="tf203Region">Departamento o región (automático)</label><input id="tf203Region" readonly value="No disponible"></div>'+
  '<label class="tf203-consent tf205-location"><input id="tf203Locate" type="checkbox" disabled> <span>Detección automática de región</span></label><button id="tf205Detect" type="button" disabled>Detectar ubicación</button><small id="tf203GeoNote" role="status"></small>';
  pane.insertBefore(wrap,actions);
+ wrap.addEventListener('change',e=>{if(e.target.name==='tfAccountType')$('tfAccountHelp').textContent=e.target.value==='business'?'Incluye Personal y permite crear cursos y rutinas. Ventas sujetas a habilitación en Guatemala.':'Agenda, tareas, rutinas y compras.'});
  $('tf203Age').addEventListener('input',updateAge);
  $('tf203Locate').addEventListener('change',()=>{if(!$('tf203Locate').checked)clearGeo();updateAge()});
  $('tf205Detect').addEventListener('click',()=>void detect());
@@ -145,6 +149,15 @@ async function save(uid,data){
  if(!res.ok||user()?.uid!==uid)throw Error('REGISTRATION_UNCONFIRMED');
  const doc=await res.json();
  if(doc?.name!==name.replace(encodeURIComponent(uid),uid)||doc.fields?.gender?.stringValue!==data.gender||doc.fields?.country?.stringValue!==(data.country||'')||doc.fields?.region?.stringValue!==(data.region||'')||doc.fields?.locationConsent?.booleanValue!==(data.locationConsent===true))throw Error('REGISTRATION_UNCONFIRMED');
+ if(data.accountType==='business'&&data.country==='GT'){
+   const endpoint='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-communities';
+   for(const action of ['home','business']){
+     if(user()?.uid!==uid)return false;
+     const result=await fetch(endpoint,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,input:{key:crypto.randomUUID()}}),signal:AbortSignal.timeout(12000)});
+     if(!result.ok||!(await result.json())[action==='home'?'enabled':'business'])return false;
+   }
+   document.dispatchEvent(new CustomEvent('taskflow:business'));
+ }
  return true;
 }
 async function flush(){
@@ -158,7 +171,7 @@ async function saveNew(form){
  const uid=user()?.uid;if(!uid||!ageValid(form.age)||!newGenders.includes(form.gender))return false;
  const allow=form.age>=18&&form.locationConsent===true;
  if(form.age>=18&&(!allow||!validRegion(form)))return false;
- const data={gender:form.gender,locationConsent:allow,country:allow&&/^[A-Z]{2}$/.test(form.country)?form.country:'',region:allow&&typeof form.region==='string'&&form.region.length<=100?form.region:''};
+ const data={accountType:form.accountType,gender:form.gender,locationConsent:allow,country:allow&&/^[A-Z]{2}$/.test(form.country)?form.country:'',region:allow&&typeof form.region==='string'&&form.region.length<=100?form.region:''};
  try{localStorage.setItem(PREFIX+uid,JSON.stringify(data));return await flush()}catch(_){try{return await save(uid,data)}catch(_){return false}}
 }
 function mountRegistration(){

@@ -128,6 +128,10 @@ export async function content(c) {
     const habits =
       await s`select p.item,p.activity,p.done,p.rev,p.cycle,l->>'name' name from progress p join enrollment e using(uid,item,cycle) join access_now a using(uid,item) join versions v on(v.id,v.version)=(p.item,a.version) cross join jsonb_array_elements(v.data->'lessons') l where p.uid=${u} and p.linked and l->>'id'=p.activity::text`
     return {
+      business: me.business,
+      badgeEnabled: !!ops.businessPay,
+      badgePaid: !!(await s`select 1 from badges where uid=${u}`).length,
+      badgePending: !!(await s`select 1 from business_checks where uid=${u} and subscription is not null and revoked_at is null`).length,
       routines,
       habits,
       gt,

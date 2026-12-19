@@ -59,17 +59,17 @@ export async function lock(s, w) {
 }
 export async function offer(s, i) {
   const [v] =
-    await s`select o.*,p.handle seller,p.description bio, (o.price=0 or t.uid is not null) sellable from offers o join local_users p on p.uid=o.creator left join sellers t on t.uid=o.creator where o.id=${i} and o.published for share of o`
+    await s`select o.*,(o.kind<>'grupo' and exists(select from badges b where b.uid=o.creator)) as badge,p.handle seller,p.description bio, (o.price=0 or t.uid is not null) sellable from offers o join local_users p on p.uid=o.creator left join sellers t on t.uid=o.creator where o.id=${i} and o.published for share of o`
   check(v, 'Esta ficha no está disponible', 404)
   return v
 }
 export const cleanOffer = ({ creator, sellable, promote, updated, ...v }) => v
 export async function list(s, u, promo = false) {
   const rows =
-    await s`select o.*,p.handle seller,p.description bio, a.item is not null owned from offers o join local_users p on p.uid=o.creator left join access_now a on a.item=o.id and a.uid=${u}
+    await s`select o.*,(o.kind<>'grupo' and exists(select from badges b where b.uid=o.creator)) as badge,p.handle seller,p.description bio, a.item is not null owned from offers o join local_users p on p.uid=o.creator left join access_now a on a.item=o.id and a.uid=${u}
     where published and (price=0 or exists(select 1 from sellers where uid=o.creator))
     and (not private or promote or o.creator=${u} or a.item is not null)
     and (not ${promo} or ((not private or promote) and (o.creator=${u} or exists(select 1 from promotion_grants g where g.item=o.id and g.uid=${u}))))
-    order by updated desc,o.id`
+    order by badge desc,updated desc,o.id`
   return rows.map(cleanOffer)
 }

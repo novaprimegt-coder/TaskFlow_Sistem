@@ -32,6 +32,9 @@ try {
     assert.equal(profile.enabled,true)
     assert.equal(profile.bankEnabled,false)
     assert.deepEqual(profile.staff,[])
+    await assert.rejects(act(uid,'creator'),/Business/)
+    if (uid !== 'comercio') continue
+    await act(uid,'business')
     const c = await act(uid,'creator')
     assert.deepEqual(c.periods,[])
     assert.equal(c.premium,false)
