@@ -319,7 +319,12 @@ function validHTTPS(value){
  if(typeof value!=='string'||!value.trim())return '';
  try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password?u.href:''}catch(_){return ''}
 }
+function communityDestination(value){
+ const m=String(value||'').match(/^https:\/\/novaprimegt-coder\.github\.io\/TaskFlow_Sistem\/#oferta=([a-f0-9-]{36})\.(\d{1,9})\.(curso|rutina|grupo|reto|coleccion)$/);
+ return m?{id:m[1],version:Number(m[2]),kind:m[3]==='coleccion'?'colección':m[3]}:null;
+}
 function trackedDestination(ad){
+ if(communityDestination(ad?.destination))return ad.destination;
  const original=validHTTPS(ad?.destination);
  if(!original)return '';
  if(!['traffic','leads','sales','app'].includes(String(ad?.objective||''))||!/^[a-f0-9-]{36}$/i.test(String(ad?.selectionToken||'')))return original;
@@ -458,6 +463,25 @@ function recordAdEvent(type,ad,slot){
   telemetryDiagnostic(type,'failed','No se confirmó la entrega');
   console.warn('TaskFlow ADS: evento no confirmado',String(error?.message||'Sin conexión'));
  });
+ return job;
+}
+function clickDestination(e,ad,slot,token){
+ const dest=communityDestination(ad.destination);
+ if(!dest){recordAdEvent('click',ad,slot);return}
+ e.preventDefault();
+ const who=window.TaskFlowFirebase?.getUser?.()?.uid;
+ const reveal=()=>{
+   if(!who||who!==window.TaskFlowFirebase?.getUser?.()?.uid)return;
+   if((slot==='entry'||slot==='interaction')&&verticalApi(slot)?.isRunning?.()){setTimeout(reveal,200);return}
+   // openAd rechecks the click on the server, including after a lost receipt.
+   window.TaskFlowCommunities?.openAd(dest,token);
+ };
+ const go=async()=>{
+   const impression=impressionConfirmations.get(token);
+   if(impression)await impression.catch(()=>{});
+   await recordAdEvent('click',{...ad,selectionToken:token},slot);
+ };
+ void go().then(reveal,reveal);
 }
 // Viewable-impression rule for ADS: at least half the ad area visible continuously
 // for one second while the document stays visible. This is not a claim of
@@ -535,7 +559,7 @@ function bindAnalyticsTracking(){
    if(ad&&status&&target.href===trackedDestination({...ad,selectionToken:status.selectionToken})){
    const media=banner.querySelector('img');
    if(media?.complete&&media.naturalWidth>0)recordVisibleAd(ad,banner.id,banner);
-   recordAdEvent('click',ad,banner.id);
+   clickDestination(e,ad,banner.id,status.selectionToken);
   }
    return;
   }
@@ -547,7 +571,7 @@ function bindAnalyticsTracking(){
    const stage=document.getElementById(placement==='entry'?'tf56EntryStage':'tf57TouchStage');
    const media=stage?.querySelector('img,video');
    if(adMediaPlaying(media))recordVisibleAd(ad,placement,stage);
-   recordAdEvent('click',ad,placement);
+   clickDestination(e,ad,placement,ad.selectionToken);
   }
  },true);
  const checkVisibleImpressions=()=>{
@@ -571,7 +595,10 @@ function bindAnalyticsTracking(){
 }
 
 const OBJECTIVE_CTA=Object.freeze({awareness:'Conocer la marca',traffic:'Visitar sitio web',engagement:'Participar',leads:'Solicitar información',sales:'Comprar ahora',app:'Descargar aplicación'});
-function ctaForObjective(c){return OBJECTIVE_CTA[c?.objective]||OBJECTIVE_CTA.awareness}
+function ctaForObjective(c,destination){
+ if(communityDestination(destination))return 'Ver contenido patrocinado';
+ return OBJECTIVE_CTA[c?.objective]||OBJECTIVE_CTA.awareness;
+}
 function normalizeCampaign(c){
  if(!c||c.status!=='active'||c.approvalStatus!=='approved'||!dateEligible(c))return [];
  if(!Array.isArray(c.ads))return [];
@@ -592,7 +619,7 @@ function normalizeCampaign(c){
    if((placement==='entry'||placement==='interaction')&&!((width===1080&&height===1920)||(width===2160&&height===3840)))return null;
    if(type==='video'&&(!Number.isFinite(duration)||duration<9.95||duration>180.05))return null;
    const renderRevision=JSON.stringify([scopeRevision,placement,src,destination,type,width,height,duration,a.sound,c.objective]);
-   return {target,interestTopics,renderRevision,id:String(a.id||c.id).slice(0,140),campaignId:String(c.campaignId||c.id||'').slice(0,140),placement,type,src,destination,mediaWidth:width,mediaHeight:height,duration,objective:c.objective||'awareness',ctaLabel:ctaForObjective(c),sound:type==='video'&&a.sound===true};
+   return {target,interestTopics,renderRevision,id:String(a.id||c.id).slice(0,140),campaignId:String(c.campaignId||c.id||'').slice(0,140),placement,type,src,destination,mediaWidth:width,mediaHeight:height,duration,objective:c.objective||'awareness',ctaLabel:ctaForObjective(c,destination),sound:type==='video'&&a.sound===true};
  }).filter(Boolean)
 }
 const bannerFailures = new Map(), bannerStatus = new Map(), bannerBusy = new Set();

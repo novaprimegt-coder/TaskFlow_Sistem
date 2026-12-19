@@ -1261,7 +1261,7 @@ async function showEntry() {
   return true;
 }
 async function showInteraction() {
-  const canShow = () => !document.getElementById('tfEntryCover') && interactionArmed && canPresent() && !choosing() && !entry.isRunning() && (entryShown || !entryInventoryPending);
+  const canShow = () => !window.TaskFlowCommunities?.active && !document.getElementById('tfEntryCover') && interactionArmed && canPresent() && !choosing() && !entry.isRunning() && (entryShown || !entryInventoryPending);
   if (readCount() < REQUIRED_TAPS || !await interaction.start(canShow)) return false;
   interactionArmed = false;
   setCount(0);
@@ -1292,6 +1292,7 @@ window.TaskFlowInteractionAdV57 = {
 };
 
 function captureTap(event) {
+  if (window.TaskFlowCommunities?.active || event.target?.closest?.('tf-quick-access,tf-community-view')) return;
   const target = event.composedPath?.()[0] || event.target;
   if (document.getElementById('tfEntryCover') || !event.isTrusted || event.detail < 1 || !available() || entry.isOpen() || interaction.isOpen() ||
       target?.closest?.('#tfPermissionGateT52,#tfEntryAdV56,#tfInteractionAdV57,.tf50-ad-slot')) return;
