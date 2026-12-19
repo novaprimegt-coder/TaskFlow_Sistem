@@ -2,17 +2,20 @@
 // A free profile cannot sign orders, handle money, grant roles or assert a plan.
 export async function openFreeProfile(db, uid, claims, readRegistration) {
   if (!claims || claims.sub !== uid || claims.firebase?.sign_in_provider === 'anonymous') return
-  const [row] = await db`select e.registration_country from tf_gt.policy p
+  const [row] = await db`select e.registration_country,role.kind from tf_gt.policy p join tf_gt.account_roles role on role.uid=${uid}
     left join public.taskflow_ads_advertiser_enrollment e on e.owner_uid=${uid}
     where p.singleton and p.communities and not exists(select 1 from tf_gt.people where uid=${uid})`
   if (!row) return
   const country = row.registration_country
   const phone = claims.phone_number
   if ((country && country !== 'GT') || (phone && !/^\+502\d{8}$/.test(phone))) return
-  // Una cuenta normal registrada en TaskFlow no necesita ser anunciante.
-  if (!country && !phone && !claims.firebase?.sign_in_provider) return
-  const profile = await readRegistration().catch(() => null)
-  if (profile?.country?.stringValue !== 'GT' || profile.locationConsent?.booleanValue !== true) return
+  if (row.kind === 'ads') {
+    if (country !== 'GT') return
+  } else {
+    if (!phone && !claims.firebase?.sign_in_provider) return
+    const profile = await readRegistration().catch(() => null)
+    if (profile?.country?.stringValue !== 'GT' || profile.locationConsent?.booleanValue !== true) return
+  }
   const alias = 'Miembro ' + crypto.randomUUID().slice(0, 12)
   const source = country === 'GT' ? 'registration+ads' : phone ? 'registration+firebase-phone' : 'registration+firebase'
   await db`with added as (

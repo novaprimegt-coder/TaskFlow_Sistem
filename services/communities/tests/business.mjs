@@ -9,14 +9,14 @@ try {
   for (const kind of ['curso','colección','rutina']) {
     for (const op of ['save','publish']) await assert.rejects(act(personal,op,draft({kind,price:0})), /Business/)
   }
-  await assert.rejects(act(personal,'startBadge',{paid:true}), /restringido/)
+  await assert.rejects(act(personal,'startBadge',{paid:true}), /Business/)
   const course = await publish({price:0})
   await act(personal,'join',course)
-  await act(personal,'business')
+  await assert.rejects(act(personal,'business'),/cambiar/)
   assert.equal((await act(personal,'home')).routines.length,1)
-  await publish({title:'Otro curso',price:0},personal)
+  await publish({title:'Otro curso',price:0},'normal')
   await assert.rejects(act('aula','startBadge'),/pausa/)
-  console.log('PASS Personal, cambio a Business, compras conservadas y bloqueo de cobros')
+  console.log('PASS Personal, cambio a Business bloqueado, compras conservadas y bloqueo de cobros')
   const sub = {id:'I-TEST', plan_id:'P-TEST', status:'APPROVAL_PENDING',
     links:[{rel:'approve',href:'https://www.paypal.com/test'}]}
   let creates = 0

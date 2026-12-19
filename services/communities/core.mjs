@@ -3,6 +3,7 @@ import { content } from './content.mjs'
 import { finance } from './finance.mjs'
 import { groups, member } from './groups.mjs'
 
+import { permit } from './accounts.mjs'
 import { badge } from './business.mjs'
 const read = new Set(
   'home catalog promotions creator library saves detail lesson wallet purchases receipt operations groups group chat ranking notices reports media stats checkTarget'.split(
@@ -15,16 +16,7 @@ const fingerprint = ({ key, code, challenge, ...rest }) =>
 
 async function dispatch(c) {
   const { s, u, p, a, gt, me, ops, mfa, staff, cfg } = c
-  if (a === 'business') {
-    check(gt && cfg.communities)
-    await s`update people set business=true where uid=${u}`
-    return { business:true }
-  }
   if (a === 'startBadge' || a === 'confirmBadge') return badge(c)
-  if (['creator','bio','bank'].includes(a) ||
-      (['publish','save'].includes(a) && p.data?.kind !== 'grupo') ||
-      (a === 'upload' && ['lesson','cover'].includes(p.purpose)))
-    check(me.business, 'Necesitas una cuenta Business para crear productos')
   if (a === 'challenge') {
     check(sensitive.has(p.op) && me.mfa_key && ops.send, 'Activa la verificación adicional')
     if (['verifyBank', 'inspect', 'transfer'].includes(p.op))
@@ -176,10 +168,13 @@ export function service(sql, ops = {}) {
         await s`set local time zone 'America/Guatemala'`
         await s`set local lock_timeout='4s'`
         if (write) await lock(s, 'action:' + u)
+        const [account] = await s`select kind from account_roles where uid=${u}`
+        permit(account?.kind,a,p)
         const [me] =
           await s`select *,exists(select 1 from local_users where uid=${u}) gt from people where uid=${u} and active`
         if (!me && a === 'home') return { enabled: false, habits: [], routines: [], staff: [] }
         check(me, 'Cuenta pendiente de validación')
+        check(me.business === (account.kind === 'business'), 'Perfil pendiente de sincronización')
         const [cfg] = await s`select * from policy`
         const fp = write ? await fingerprint(p) : null
         const memo = write && !['inspect', 'challenge', 'upload', 'review'].includes(a)

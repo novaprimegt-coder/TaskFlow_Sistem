@@ -1,6 +1,7 @@
 // Supabase Edge. Firebase is the only browser identity. Deploy with built-in Supabase JWT check off.
 import postgres from 'npm:postgres@3.4.7'
 import { createRemoteJWKSet, jwtVerify } from 'npm:jose@6.1.0'
+import { workspace, permit } from './accounts.mjs'
 import { service } from './core.mjs'
 import { check } from './common.mjs'
 import { openFreeProfile } from './region.mjs'
@@ -154,7 +155,13 @@ Deno.serve(async (req) => {
     }
     const { action, input } = JSON.parse(await new Blob(chunks).text())
     if (action !== 'upload' && size > 220000) return response({}, 413)
-    if (action === 'home' || action === 'promotions') {
+    check((claims?.payload.firebase as {sign_in_provider?:string}|undefined)?.sign_in_provider !== 'anonymous')
+    if (action === 'account') {
+      return response(await workspace(db, uid, input?.register))
+    }
+    const account = await workspace(db, uid)
+    permit(account.kind, action, input || {})
+    if (action === 'home' || action === 'promotions' || action === 'checkTarget') {
       await openFreeProfile(db, uid, claims?.payload, async () => {
         const path = 'projects/' + project + '/databases/(default)/documents/users/' + uid + '/profile/registrationV204'
         const r = await fetch('https://firestore.googleapis.com/v1/' + path + '?mask.fieldPaths=country&mask.fieldPaths=locationConsent', {

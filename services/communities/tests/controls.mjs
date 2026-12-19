@@ -49,6 +49,7 @@ try {
   assert.deepEqual(Buffer.from(await (await request('assets/read', { key: file.key })).arrayBuffer()), media)
   console.log('PASS factor de un uso y archivo cifrado · entrega y análisis simulados')
   await fresh()
+  await sql`insert into tf_gt.account_roles values('pilot','personal')`
   assert.equal((await act('pilot', 'home')).enabled, false)
   const stamp = new Date(Date.now() - 10000)
   const sync = async (country, when) =>
@@ -120,8 +121,9 @@ try {
     goal: 2,
     promote: true,
   })
-  assert.ok((await act('aula', 'promotions')).find((d) => d.id === contest.id && d.kind === 'reto'))
-  assert.equal((await act('aula', 'checkTarget', { id: contest.id, kind: 'reto', version: 1 })).resolved, pub.id)
+  await sql`insert into tf_gt.promotion_grants values(${pub.id},'ads')`
+  assert.ok((await act('ads', 'promotions')).find((d) => d.id === contest.id && d.kind === 'reto'))
+  assert.equal((await act('ads', 'checkTarget', { id: contest.id, kind: 'reto', version: 1 })).resolved, pub.id)
   await assert.rejects(act('normal', 'checkTarget', { id: contest.id, kind: 'reto', version: 1 }))
   const kit = await publish({ kind: 'colección', items: [pub.id] })
   await sale('alumno1', kit)
@@ -192,6 +194,7 @@ try {
   assert.equal(confirmations, 1)
   console.log('PASS contratos aislados de pago · sin SDK, firma ni proveedor real')
   await fresh()
+  await sql`insert into tf_gt.account_roles values('pilot','personal')`
   const high = await publish({ price: 100000 })
   const cash = await sale('otro', high, 100000)
   const bank = (await act('aula', 'wallet')).bank.id

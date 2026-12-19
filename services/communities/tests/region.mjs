@@ -6,13 +6,20 @@ await fresh()
 const fields = { country: {stringValue: 'GT'}, locationConsent: {booleanValue: true} }
 try {
   await sql`update tf_gt.policy set sales=false,withdrawals=false,channel=null,retention_days=null,terms=null,support=null`
-  await sql`create table public.taskflow_ads_advertiser_enrollment(owner_uid text primary key,registration_country text)`
-  await sql`insert into public.taskflow_ads_advertiser_enrollment values ('comercio','GT'),('fuera','MX'),('pais','GT'),('conflicto','GT'),('rechazo','GT'),('viaje','GT')`
+  for(const name of ['comercio','movil','usuarioGT','fuera','pais','conflicto','rechazo','ajeno','soloPerfil','anon','sinRegistro','otraRegion','sinPermiso'])
+    await sql`insert into tf_gt.account_roles(uid,kind) values(${name},${name==='comercio'?'business':'personal'})`
+  await sql`insert into tf_gt.account_roles(uid,kind) values('agency','ads'),('intl','ads')`
+  await sql`insert into public.taskflow_ads_advertiser_enrollment values ('agency','GT'),('intl','MX')`
   const enter = (uid,extra = {},region = fields) =>
     openFreeProfile(sql, uid, {sub:uid, ...extra}, async () => region)
   const phone = {phone_number:'+50200000000'}
-  await Promise.all([enter('comercio'),enter('comercio'),enter('movil',phone)])
-  await enter('fuera',phone)
+  await Promise.all([enter('comercio',phone),enter('comercio',phone),enter('movil',phone)])
+  await enter('agency',{},null)
+  await enter('intl',{},null)
+  assert.deepEqual(await act('agency','promotions'),[])
+  await assert.rejects(act('agency','home'),/ADS Manager/)
+  await assert.rejects(act('intl','promotions'),/pendiente/)
+  await enter('fuera',phone,{...fields,country:{stringValue:'MX'}})
   await enter('pais',{}, {...fields,country:{stringValue:'US'}})
   await enter('rechazo',{}, {...fields,locationConsent:{booleanValue:false}})
   await enter('conflicto',{phone_number:'+12020000000'})
@@ -32,9 +39,7 @@ try {
     assert.equal(profile.enabled,true)
     assert.equal(profile.bankEnabled,false)
     assert.deepEqual(profile.staff,[])
-    await assert.rejects(act(uid,'creator'),/Business/)
-    if (uid !== 'comercio') continue
-    await act(uid,'business')
+    if (uid !== 'comercio') {await assert.rejects(act(uid,'creator'),/Business/); continue}
     const c = await act(uid,'creator')
     assert.deepEqual(c.periods,[])
     assert.equal(c.premium,false)
@@ -42,7 +47,7 @@ try {
     assert.equal((await sql`select channel from tf_gt.people where uid=${uid}`)[0].channel,null)
     assert.equal((await sql`select count(*)::int n from tf_gt.audit where actor=${uid} and action='free_access'`)[0].n,1)
   }
-  const room = await act('usuarioGT', 'publish', draft({kind:'grupo',price:0,title:'Grupo libre'}))
+  const room = await act('comercio', 'publish', draft({kind:'grupo',price:0,title:'Grupo libre'}))
   await act('movil', 'join', room)
   assert.equal((await act('movil','group',room)).title,'Grupo libre')
   assert.equal((await sql`select count(*)::int n from tf_gt.orders`)[0].n,0)
@@ -52,6 +57,5 @@ try {
   await assert.rejects(act('comercio','publish',draft()),/Modalidad deshabilitada/)
   console.log('PASS verificación GT, acceso gratuito, consentimiento, país contradictorio, concurrencia y restricción de ventas')
 } finally {
-  await sql`drop table if exists public.taskflow_ads_advertiser_enrollment`
   await sql.end()
 }

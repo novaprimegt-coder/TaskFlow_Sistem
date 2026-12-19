@@ -21,7 +21,7 @@ try {
     country: 'GT',
     age_min: 18,
     age_max: 65,
-    owner_uid: 'aula',
+    owner_uid: 'ads',
     placement: 'entry',
     creative_ids: ['creative'],
     is_eligible: true,
@@ -77,7 +77,8 @@ try {
   )
   const issued = new Map(),
     events = []
-  await sql`insert into public.taskflow_ads_delivery_campaigns values('gt_promo','aula',true)`
+  await sql`insert into tf_gt.promotion_grants values(${item.id},'ads')`
+  await sql`insert into public.taskflow_ads_delivery_campaigns values('gt_promo','ads',true)`
   const db = {
     from(name) {
       const filters = {}

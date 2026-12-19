@@ -104,13 +104,14 @@ try {
       window.testUid = w
       document.dispatchEvent(new Event('taskflow:firebase-auth-changed'))
     }, who)
-    await p.waitForSelector('#tfGtHome')
+    if (['normal','aula','socio'].includes(who)) await wait('Panel de creador'); else await p.waitForSelector('#tfGtHome')
   }
   const token = key()
-  await sql`insert into public.taskflow_ads_delivery_campaigns values('promo','aula',true)`
+  await sql`insert into tf_gt.promotion_grants values(${v.id},'ads')`
+  await sql`insert into public.taskflow_ads_delivery_campaigns values('promo','ads',true)`
   await sql`insert into public.taskflow_ads_delivery_selections values(${token},'promo','entry',now())`
   assert.equal(
-    (await sql`select public.tf_gt_target(${actor},'aula',${v.id},1,'curso',${token},'promo','entry') ok`)[0].ok,
+    (await sql`select public.tf_gt_target(${actor},'ads',${v.id},1,'curso',${token},'promo','entry') ok`)[0].ok,
     true,
   )
   const openVerified = () =>
@@ -190,7 +191,7 @@ try {
   await wait('Día 1 de 7')
   await click('Cerrar')
   assert.equal((await act(actor, 'purchases')).length, 1)
-  assert.equal((await act('aula', 'stats')).rows[0].opens, 1)
+  assert.equal((await act('ads', 'stats')).rows[0].opens, 1)
   console.log('PASS A01 · clic confirmado abre la ficha y después la práctica sin otra venta')
   await click('Mi cuenta y compras')
   await click('Mis compras')
@@ -245,17 +246,17 @@ try {
   await wait('2 de 3 actividades')
   await shot('06-avance-recuperado')
   await switchTo('normal')
-  assert.equal(await p.locator('tf-community-view dialog[open]').count(), 0)
+  assert.equal(await p.locator('tf-community-view dialog[open]').count(), 1)
   assert.equal(await p.locator('#tfGtHome').getByText('Estudio con enfoque').count(), 0)
   console.log('PASS U07 · navegador nuevo y cambio de titular')
-  await click('Mi cuenta y compras')
-  await click('Panel de creador')
+
+
   await click('Crear contenido')
   await p.locator('tf-community-view [name=title]').fill('Curso sin Premium')
   await click('Guardar borrador')
   await wait('Borrador guardado')
   await click('Cerrar')
-  await click('Comunidades')
+
   await click('Crear grupo')
   const privacy = p.getByRole('switch', { name: 'Grupo privado' })
   await privacy.click()
@@ -277,22 +278,24 @@ try {
   console.log('PASS navegación adaptativa, privacidad, filtros, chat y acciones de grupo')
   await click('Cerrar')
   await sql`update tf_gt.people set premium_source=null,premium_until=null where uid='aula'`
-  await switchTo('aula')
+  await switchTo('otro')
   await click('Comunidades')
+
   await click('Explorar')
   await click(/Mi comunidad gratis/)
   await click('Unirme')
   await wait('Mi comunidad gratis')
   await click('Cerrar')
-  assert.equal((await act('aula', 'purchases')).length, 0)
-  await click('Comunidades')
+  assert.equal((await act('otro', 'purchases')).length, 0)
+  await switchTo('aula')
+
   await click('Crear grupo')
   await p.locator('tf-community-view [name=title]').fill('Círculo de estudios')
   await click('Crear grupo')
   await wait('Círculo de estudios')
   await click('Cerrar')
-  await click('Mi cuenta y compras')
-  await click('Panel de creador')
+
+
   await wait('Ventas habilitadas')
   await click(/Círculo de estudios/)
   await wait('Revisar grupo gratuito')
@@ -317,10 +320,10 @@ try {
   await shot('12-precio')
   await click('Revisar antes de publicar')
   await click('Publicar')
-  await wait('Detalle del curso')
-  await click('Cerrar')
+  await wait('Producto publicado')
+
   console.log('PASS editor de creador verificado y borrador sin Premium')
-  await click('Mi cuenta y compras')
+
   await click('Mis ganancias')
   await wait('Q900.00')
   await shot('07-ganancias')
@@ -347,11 +350,12 @@ try {
   assert.equal((await act('aula', 'wallet')).sums.paid, 42000)
   console.log('PASS F04 F07 · retiro conciliado')
   await sql`update tf_gt.policy set sales=false,withdrawals=false,receiver=null,terms=null,retention_days=null,support=null,channel=null`
-  await sql`update tf_gt.people set mfa_key=null,channel=null where uid='alumno0'`
-  await switchTo('alumno0')
-  await click('Comunidades')
-  await click('Conocer Business')
-  await click('Cambiar a Business gratis')
+  await sql`update tf_gt.people set mfa_key=null,channel=null where uid='socio'`
+  await switchTo('socio')
+  await wait('Publica contenido gratuito')
+
+
+
   await wait('Publica contenido gratuito')
   await click('Crear contenido')
   await p.locator('tf-community-view [name=title]').fill('Curso futuro')
@@ -363,7 +367,7 @@ try {
   assert.equal(await p.locator('tf-community-view').getByRole('button', { name: 'Publicar', exact: true }).count(), 0)
   await click('Volver al panel')
   await wait('Publica contenido gratuito')
-  assert.equal((await act('alumno0','creator')).drafts.find(x => x.data.title === 'Curso futuro').data.price, 12050)
+  assert.equal((await act('socio','creator')).drafts.find(x => x.data.title === 'Curso futuro').data.price, 12050)
   assert.ok(!(await act('otro','catalog')).some(x => x.title === 'Curso futuro'))
   console.log('PASS curso con precio guardado sin activar ventas ni publicar por error')
   assert.equal(await p.locator('tf-community-view').getByText('Identidad y banco').count(),0)
@@ -381,10 +385,10 @@ try {
   assert.equal(await p.locator('tf-community-view [name=price]').count(),0)
   await click('Revisar antes de publicar')
   await click('Publicar')
-  await wait('Detalle de la rutina')
+  await wait('Producto publicado')
   const catalog=await act('otro','catalog')
   assert.equal(catalog.find(row => row.title === 'Estudio de diez minutos')?.price, 0)
-  await wait('1 día de práctica')
+  assert.equal(await p.locator('#tfGtHome').count(),0)
   console.log('PASS rutina gratuita publicada, precio cero y catálogo de segunda cuenta GT')
   assert.deepEqual(errors, [])
 } catch (e) {

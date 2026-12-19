@@ -3,7 +3,9 @@
   if (window.TaskFlowCommunities) return
   const base = new URL('.', document.currentScript.src)
   const apiURL = 'https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-communities'
-  const current = () => window.TaskFlowFirebase?.getUser?.()?.uid || ''
+  const current = () => (window.TaskFlowFirebase?.workspaceUser || window.TaskFlowFirebase?.getUser)?.()?.uid || ''
+  const seller = () => window.TaskFlowFirebase?.workspaceKind?.()==='business' || home.business === true
+  const exitSeller = () => window.TaskFlowFirebase?.logout?.()
   const uuid = () => crypto.randomUUID()
   const esc = (v) =>
     String(v ?? '').replace(
@@ -125,6 +127,9 @@
     `<label>${esc(text)}<select name="${name}">${Object.entries(values)
       .map(([k, v]) => `<option value="${esc(k)}" ${value === k ? 'selected' : ''}>${esc(v)}</option>`)
       .join('')}</select></label>`
+  const workspaceStyle=document.createElement('style')
+  workspaceStyle.textContent='html[data-tf-business] body > :not(tf-community-view){display:none!important}html[data-tf-business] body{background:#061327!important}'
+  document.head.append(workspaceStyle)
   const stylesheet = `<link rel="stylesheet" href="${new URL('styles.css?v=business1', base)}">`
   const brand = `<span class="brand" aria-hidden="true"><svg viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path fill="#090926" d="M12 1 22 7v12l-10 6L2 19V7Z"/><path d="M7 9h10M7 13h7M7 17h10"/></svg><b>TaskFlow</b></span>`
   const host = document.createElement('tf-community-view')
@@ -205,7 +210,7 @@
     const who = uid,
       epoch = session
     if (!who || who !== current()) throw Error('Inicia sesión para continuar')
-    const token = await window.TaskFlowFirebase.getIdToken(!retry)
+    const token = await (window.TaskFlowFirebase.workspaceToken || window.TaskFlowFirebase.getIdToken)(!retry)
     if (!token || current() !== who || session !== epoch) throw Error('Revisa tu sesión')
     let res
     try {
@@ -254,6 +259,8 @@
     const entry = stack.at(-1)
     if (!entry) return close()
     const currentPage = ++page
+    const rootSeller = seller() && stack.length === 1
+    for(const b of [$('#back'),$('#close')]) b.style.visibility = rootSeller ? 'hidden' : ''
     if (!dialog.open) {
       lastFocus = document.activeElement?.shadowRoot?.activeElement || document.activeElement
       $('#heading').textContent = ''
@@ -283,7 +290,7 @@
       actions = prev
       if (!main.childElementCount) {
         $('#heading').textContent = 'TaskFlow'
-        main.innerHTML = button('Reintentar', render) + link('Volver', back)
+        main.innerHTML = button('Reintentar', render) + (seller() ? button('Cerrar sesión',exitSeller) : link('Volver', back))
       } else if (stack.length > 1) stack.pop()
       note(err.message)
     } finally {
@@ -300,12 +307,14 @@
     stack.pop()
     return go(fn, ...args)
   }
+  function replaceRoot() { stack=[]; return go(creator) }
   function back() {
+    if(seller() && stack.length <= 1) return
     stack.pop()
     return render()
   }
   $('#back').onclick = back
-  $('#close').onclick = close
+  $('#close').onclick = () => seller() ? replaceRoot() : close()
   dialog.oncancel = (e) => {
     e.preventDefault()
     back()
@@ -368,6 +377,7 @@
   function mount() {
     if (!document.body) return
     if (!host.isConnected) document.body.append(host)
+    if (seller()) return
     const allowed = uid && (home.enabled || home.history || home.routines?.length)
     const quick = (to, t, sym, sub = '') =>
       `<button class="item" data-to="${to}" aria-label="${t}">${emblem(sym)}<span class="grow"><strong>${t}</strong>${sub ? hint(sub) : ''}</span>${icon('right')}</button>`
@@ -392,9 +402,7 @@
       'tfGtProfile',
       document.getElementById('tfProfileUserBox'),
       allowed
-        ? (home.enabled ? communityLink + quick('creator', home.business ? 'Panel de creador' : 'Cuenta Personal', 'create', home.business ? 'Business' : 'Conocer Business') : '') +
-            quick('purchases', 'Mis compras', 'receipt') +
-            (home.business ? quick('wallet', 'Mis ganancias', 'wallet') : '')
+        ? (home.enabled ? communityLink : '') + quick('purchases', 'Mis compras', 'receipt')
         : retry ? communityLink : '',
       true,
     )
@@ -523,9 +531,6 @@
       section('Actividad') +
         row('Mis compras', () => go(purchases), '', 'receipt') +
         row('Notificaciones', () => go(notices), '', 'bell') +
-        section(home.business ? 'Business' : 'Cuenta Personal') +
-        (home.enabled ? row(home.business ? 'Panel de creador' : 'Conocer Business', () => go(creator), '', 'create') : '') +
-        (home.business ? row('Mis ganancias', () => go(wallet), '', 'wallet') : '') +
         section('Ayuda') +
         row('Ayuda y reportes', () => go(support), '', 'help') +
         (home.staff.includes('finance') ? row('Operaciones', () => go(operations)) : '') +
@@ -991,10 +996,9 @@
       init
     if (tab === 0) {
       const mine = data.groups.filter(x => x.status !== 'approved')
-      const create = () => go(newGroup)
+
       if (mine.length) {
-        html += '<div class="pair">' + section('Tus grupos', mine.length) +
-          action('Crear grupo', 'plus', create, 'primary inline') + '</div>'
+        html += section('Tus grupos', mine.length)
         html += mine.map(x => row(
           x.title,
           async () => {
@@ -1007,13 +1011,11 @@
       } else {
         html += banner('circle',
           title('Tu comunidad') +
-          '<p>Comparte retos y rutinas. Crear un grupo o unirte es gratis.</p>' +
-          action('Crear grupo', 'plus', create, 'primary inline'))
+          '<p>Explora las comunidades y únete gratis.</p>')
       }
       html += section('Accesos rápidos') +
         shortcut('Explorar catálogo', 'Grupos, cursos y rutinas', 'compass', () => replace(communities, 1)) +
-        shortcut('Mis rutinas', 'Biblioteca y progreso', 'layers', () => go(library)) +
-        shortcut(home.business ? 'Panel de creador' : 'Conocer Business', 'Crea y vende cursos y rutinas', 'create', () => go(creator))
+        shortcut('Mis rutinas', 'Biblioteca y progreso', 'layers', () => go(library))
     } else if (tab === 1) {
       const rows = await api('catalog', {
         page: offset,
@@ -1422,15 +1424,9 @@
         (home.badgePending ? button('Comprobar suscripción', () => subscription('confirmBadge')) : '')), 'card business')
   }
   async function creator() {
-    if (!home.business) return ['Cuenta Personal',
-      banner('learning', title('Tu espacio personal') + hint('Organiza tu agenda y tus tareas. Compra cursos y sigue rutinas.')) +
-      card(title('TaskFlow Business') + hint('Conserva tus compras y añade un panel para crear cursos, rutinas y colecciones. El cambio es gratuito. La verificación es opcional.') +
-        primary('Cambiar a Business gratis', async () => {
-          await api('business')
-          await refresh()
-          await render()
-        }), 'card business')]
-
+    if (!home.business || !home.enabled) return ['TaskFlow Business',
+      card(title('Panel de ventas') + hint('Confirma tu registro de Guatemala para gestionar tus productos.')) +
+      primary('Reintentar', async () => {await refresh();await render()}) + button('Cerrar sesión',exitSeller)]
     const c = await api('creator')
     return [
       'Panel de creador',
@@ -1444,6 +1440,8 @@
         (!c.periods.length
           ? '<p class="notice">' + icon('clock') + 'Las ventas están en pausa. Puedes guardar cursos con precio como borradores.</p>'
           : !c.verified ? '<p class="notice">' + icon('lock') + 'Verifica tu identidad y cuenta bancaria para vender. No necesitas Premium.</p>' : '') +
+        action('Crear grupo','people', () => go(newGroup),'secondary') +
+        button('Cerrar sesión',exitSeller) +
         verification() + section('Cuenta de creador') +
         '<details><summary>Perfil público</summary>' +
         hint(home.handle) +
@@ -1470,7 +1468,7 @@
                 kindIcon(d.data.kind),
               ) +
                 (d.published
-                  ? '<div class="tools">' + link('Abrir ficha', () => go(detail, d.id)) +
+                  ? '<div class="tools">' + (d.data.kind === 'grupo' ? link('Administrar grupo', () => go(group, d.id)) : '') +
                     link(d.data.price ? 'Retirar de venta' : 'Dejar de publicar', async () => {
                       if (confirm(d.data.price ? 'Los compradores conservarán su acceso. ¿Retirar?' : '¿Dejar de mostrar esta publicación en el catálogo?')) {
                         await api('withdrawOffer', { id: d.id })
@@ -1693,7 +1691,7 @@
           : primary('Publicar', async () => {
               const r = await api('publish', draft)
               finish()
-              await go(detail, r.id)
+              await render(); note('Producto publicado')
             })),
     ]
   }
@@ -2048,6 +2046,7 @@
     ]
   }
   function reminders() {
+    if (seller()) return
     if (!uid || dialog.open || document.hidden || !home.routines) return
     const parts = Object.fromEntries(
       new Intl.DateTimeFormat('en-GB', {
@@ -2092,12 +2091,13 @@
       reply = ''
       for (const id of ['tfGtProfile', 'tfGtHome', 'tfGtHabits']) document.getElementById(id)?.remove()
     }
-    if (!uid) return
+    if(!uid) return
     const epoch = session
     loading = true
     try {
-      await flush()
+      if (!seller()) await flush()
       await refresh()
+      if(epoch!==session)return
       if (home.badgeEnabled && home.badgePending && !home.badgePaid && !location.hash.startsWith('#business')) {
         api('confirmBadge').then(result => { if (result.paid && epoch === session) return refresh() }).catch(() => {})
       }
@@ -2108,6 +2108,10 @@
         }
         await go(creator)
       }
+      if(seller()){
+        if(!dialog.open) await go(creator)
+        return
+      }
       const match = location.hash.match(/^#grupo=([a-f0-9-]{36})\.([a-f0-9-]{36})$/)
       if (match && !dialog.open && home.enabled) {
         history.replaceState(history.state, '', location.pathname + location.search)
@@ -2116,6 +2120,7 @@
     } catch {
       if (epoch === session && !home.routines) {
         home = { unavailable: true }
+        if(seller() && !dialog.open)await go(creator)
         mount()
       }
     } finally {
@@ -2128,7 +2133,7 @@
     },
     openAd: async (target, token) => {
       const who = current()
-      if (!who || !token) return
+      if (!who || !token || seller()) return
       try {
         const r = await api('openAd', { ...target, token })
         if (who !== current()) return
@@ -2143,7 +2148,7 @@
   }
   document.addEventListener('taskflow:firebase-auth-changed', bind)
   window.addEventListener('online', bind)
-  document.addEventListener('taskflow:business', () => refresh().catch(() => {}))
+  document.addEventListener('taskflow:business', () => refresh().then(replaceRoot).catch(() => {}))
   window.addEventListener('pageshow', bind)
   window.addEventListener('pagehide', close)
   window.addEventListener('hashchange', bind)

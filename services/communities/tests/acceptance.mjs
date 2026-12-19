@@ -152,17 +152,18 @@ try {
   await reject(act('viaje', 'catalog'))
   await reject(order('viaje', v))
   await reject(act('viaje', 'payout', { amount: 60000, bank }))
-  assert.equal((await wallet('ads')).sums.available ?? 0, 0)
+  await reject(wallet('ads'))
   await sql`update tf_gt.people set premium_until=now() where uid='aula'`
-  assert.equal((await order('normal', v)).state, 'pending')
+  assert.equal((await order('alumno11', v)).state, 'pending')
   assert.ok((await act('alumno0', 'lesson', v)).data)
   await sql`update tf_gt.people set premium_until=now()+interval '2 days' where uid='aula'`
   ok('F09 · región, venta sin Premium y separación ADS')
   const ad = await publish({})
   const t = key()
-  await sql`insert into public.taskflow_ads_delivery_campaigns values('cmp','aula',true)`
+  await sql`insert into tf_gt.promotion_grants values(${ad.id},'ads')`
+  await sql`insert into public.taskflow_ads_delivery_campaigns values('cmp','ads',true)`
   await sql`insert into public.taskflow_ads_delivery_selections values(${t},'cmp','x',null)`
-  assert.ok((await sql`select public.tf_gt_target('otro','aula',${ad.id},1,'curso',${t},'cmp','x') ok`)[0].ok)
+  assert.ok((await sql`select public.tf_gt_target('otro','ads',${ad.id},1,'curso',${t},'cmp','x') ok`)[0].ok)
   const link = { ...ad, kind: 'curso', token: t }
   await reject(act('otro', 'openAd', link))
   await sql`update public.taskflow_ads_delivery_selections set click_at=now()`
@@ -170,7 +171,7 @@ try {
   assert.equal((await act('otro', 'openAd', link)).owned, false)
   await sale('otro', ad)
   assert.equal((await act('otro', 'openAd', link)).owned, true)
-  const stats = (await act('aula', 'stats')).rows[0]
+  const stats = (await act('ads', 'stats')).rows[0]
   assert.equal(stats.opens, 1)
   assert.equal(stats.sales, 0)
   await act('aula', 'withdrawOffer', ad)

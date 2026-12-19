@@ -28,13 +28,13 @@ export async function fresh() {
       true,
     )
     await db.unsafe(
-      'drop function public.tf_gt_target;drop schema tf_gt cascade;drop table public.taskflow_ads_delivery_campaigns,public.taskflow_ads_delivery_selections;drop role tf_test_only;drop role service_role;',
+      'drop function public.tf_gt_target;drop schema tf_gt cascade;drop table public.taskflow_ads_delivery_campaigns,public.taskflow_ads_delivery_selections;drop table public.taskflow_ads_advertiser_enrollment,public.taskflow_admin_registered_users,public.taskflow_ads_registered_users,public.taskflow_ads_drive_uploads;drop role tf_test_only;drop role service_role;',
     )
   }
   await db.unsafe(
-    'create role tf_test_only;create role service_role;create table public.taskflow_ads_delivery_campaigns(campaign_id text,owner_uid text,is_eligible boolean);create table public.taskflow_ads_delivery_selections(selection_token uuid,campaign_id text,creative_id text,click_at timestamptz);',
+    'create table public.taskflow_ads_advertiser_enrollment(owner_uid text primary key,registration_country text);create table public.taskflow_admin_registered_users(uid text);create table public.taskflow_ads_registered_users(uid text);create table public.taskflow_ads_drive_uploads(owner_uid text);create role tf_test_only;create role service_role;create table public.taskflow_ads_delivery_campaigns(campaign_id text,owner_uid text,is_eligible boolean);create table public.taskflow_ads_delivery_selections(selection_token uuid,campaign_id text,creative_id text,click_at timestamptz);',
   )
-  for (const f of ['001.sql', '002-ads.sql', '003-free-communities.sql', '004-business.sql'])
+  for (const f of ['001.sql', '002-ads.sql', '003-free-communities.sql', '004-business.sql','005-exclusive.sql'])
     await db.unsafe(await readFile(new URL('../' + f, import.meta.url), 'utf8'))
   await db.end()
   await sql`update tf_gt.policy set communities=true,sales=true,withdrawals=true,promotions=true,channel='direct',terms='Acceso personal. Solicita revisión desde Mis compras.',receiver='Banco de ejemplo · 00000000',support='Soporte de TaskFlow',release_days=0,retention_days=15,periods=array['once','month','year']`
@@ -50,6 +50,7 @@ export async function fresh() {
     'ads',
     ...Array.from({ length: 12 }, (_, i) => 'alumno' + i),
   ]) {
+    await sql`insert into tf_gt.account_roles(uid,kind) values(${uid},${['aula','normal','socio'].includes(uid)?'business':uid==='ads'?'ads':'personal'})`
     const country = uid === 'viaje' ? 'MX' : 'GT',
       pro = uid === 'aula'
     await sql`insert into tf_gt.people(uid,business,handle,account_country,channel_country,channel,reviewed,premium_source,premium_until,identity_verified,staff,mfa_key) values(${uid},${['aula','normal'].includes(uid)},${pro ? 'Aula Norte' : uid},${country},'GT','direct',true,'synthetic',${pro ? new Date(Date.now() + 86400000) : null},${pro},${['operador', 'equipo'].includes(uid) ? ['finance', 'identity', 'support', 'ads'] : []},'ficticio')`

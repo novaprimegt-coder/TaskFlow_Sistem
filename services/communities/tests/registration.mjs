@@ -29,6 +29,6 @@ try {
       return data.accountType
     }),type)
   }
-  assert.deepEqual(await p.evaluate(()=>window.calls),['home','business'])
+  assert.deepEqual(await p.evaluate(()=>window.calls),['home'])
   console.log('PASS registro Personal y Business, sin cambio de permisos para Personal')
 } finally {await browser.close()}

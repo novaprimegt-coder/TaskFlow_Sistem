@@ -119,13 +119,13 @@ async function validate(s, u, d, cfg, me) {
 export async function content(c) {
   const { s, u, p, a, me, gt, cfg, ops } = c
   if (a === 'home') {
-    const routines = await s`select e.*,a.ends,v.data->>'title' title,v.data->>'kind' kind,
+    const routines = me.business ? [] : await s`select e.*,a.ends,v.data->>'title' title,v.data->>'kind' kind,
      (select count(*)::int from progress p where p.uid=e.uid and p.item=e.item and p.cycle=e.cycle and done and exists(select 1 from jsonb_array_elements(v.data->'lessons') l where l->>'id'=p.activity::text)) completed,
      (select min((l->>'day')::int) from jsonb_array_elements(v.data->'lessons') l where not exists(select 1 from progress p where p.uid=e.uid and p.item=e.item and p.cycle=e.cycle and done and p.activity::text=l->>'id')) as "day",
      (v.data->'lessons'->-1->>'day')::int total,jsonb_array_length(v.data->'lessons') activities
      from enrollment e join access_now a using(uid,item) join versions v on (v.id,v.version)=(e.item,a.version)
      where e.uid=${u} order by e.pinned desc,e.updated desc`
-    const habits =
+    const habits = me.business ? [] :
       await s`select p.item,p.activity,p.done,p.rev,p.cycle,l->>'name' name from progress p join enrollment e using(uid,item,cycle) join access_now a using(uid,item) join versions v on(v.id,v.version)=(p.item,a.version) cross join jsonb_array_elements(v.data->'lessons') l where p.uid=${u} and p.linked and l->>'id'=p.activity::text`
     return {
       business: me.business,

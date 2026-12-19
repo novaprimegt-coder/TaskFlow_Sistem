@@ -1,19 +1,19 @@
 # Comunidades y rutinas de TaskFlow en Guatemala
 
-Interfaz 12.32 de Comunidades GT. Se mantienen las cuentas existentes. Los controles de publicación y dinero empiezan desactivados.
+Interfaz 12.33 de Comunidades GT. Se mantienen las cuentas existentes. Los controles de publicación y dinero empiezan desactivados.
 
 ## Operación
 
 En Guatemala, abre «Comunidades» desde Inicio o Perfil con tu cuenta normal. Crear grupos y unirse es gratis y el acceso no vence.
 
-- En «Mis grupos», abre uno de tus grupos o toca «Crear grupo». Escribe el nombre, añade reglas si lo deseas, elige si será privado y confirma.
+- Con Personal puedes unirte desde «Explorar». Con Business toca «Crear grupo» en el panel. Escribe el nombre, añade reglas si lo deseas, elige si será privado y confirma.
 - En «Explorar», busca por título, creador o tema. Usa «Filtros» para limitar días o precio y pulsa «Buscar». Elige un grupo y toca «Unirme». Si es privado, puedes solicitar acceso desde su ficha.
 - En «Invitaciones», abre una invitación o una solicitud aceptada para unirte al grupo.
 - Dentro del grupo, «Hoy» reúne la actividad y los accesos al chat. Si administras el grupo, allí encontrarás «Añadir evento o reto» y «Administrar grupo».
 
-En «Comunidades», cambia de Personal a Business gratis desde «Conocer Business» y abre «Panel de creador» y toca «Crear contenido». Elige «Curso». La publicación es gratuita. Si las ventas están en pausa, puedes publicar contenido gratuito o guardar con precio un curso en borrador.
+Con una cuenta Business, abre el «Panel de creador» y toca «Crear contenido». Elige «Curso». La publicación es gratuita. Si las ventas están en pausa, puedes publicar contenido gratuito o guardar con precio un curso en borrador.
 
-1. **Publicar una rutina.** En Inicio, entra a «Mi cuenta y compras» y abre «Panel de creador». Crea contenido, elige Rutina y completa el título, resultado y primera actividad del día 1. Guarda el borrador. Revisa precio, días de acceso, vista del alumno y condiciones antes de publicar. Para una venta se verifican la identidad y la titularidad bancaria. Se necesita Business para publicar productos. La insignia y Premium son opcionales. Una nueva edición conserva las compras anteriores.
+1. **Publicar una rutina.** Con Business, entra al «Panel de creador». Crea contenido, elige Rutina y completa el título, resultado y primera actividad del día 1. Guarda el borrador. Revisa precio, días de acceso, vista del alumno y condiciones antes de publicar. Para una venta se verifican la identidad y la titularidad bancaria. Se necesita Business para publicar productos. La insignia y Premium son opcionales. Una nueva edición conserva las compras anteriores.
 2. **Estudiar y retomar.** Abre «Comunidades» y «Explorar» para revisar la ficha o una muestra. Una compra por depósito genera un folio en «Mis compras». «Ya transferí» solicita la comprobación. Tras la confirmación oficial, «Empezar día 1» abre la práctica. «Rutina de hoy» permite volver en un toque. «Mis rutinas» incluye la biblioteca y las colecciones personales. En una actividad, el vínculo opcional con Hábitos sincroniza completar y deshacer.
 3. **Verificar a un creador.** El titular presenta su información en «Identidad y banco». Un revisor de identidad diferente accede mediante verificación reforzada, coteja el documento y la titularidad por el canal autorizado y registra aprobación o rechazo. Una cuenta sustituida deja de autorizar pagos nuevos. En la prueba solo se usan personas y bancos ficticios.
 4. **Revisar un pago.** En «Operaciones» abre la venta y coteja con el extracto bancario la referencia completa, cuenta receptora, fecha y hora de Guatemala, monto GTQ e identificador bancario único. «Confirmar contra extracto» concede acceso y acredita una sola vez el precio íntegro en el saldo pendiente del creador. Una diferencia se investiga en la cola de conciliación. Libera el saldo solo al cumplir el plazo configurado y sin disputa.
@@ -45,5 +45,5 @@ Si hay una incidencia, desactiva la operación afectada. Conserva la función co
 
 ## Business en Guatemala
 
-Personal permite compras, grupos gratuitos y práctica. La migración conserva como Business a quienes ya tenían cursos, rutinas, colecciones o ventas. El cambio a Business no activa banco, Premium, ADS ni insignias.
+Personal permite compras, grupos gratuitos y práctica. La migración conserva como Business a quienes ya tenían cursos, rutinas, colecciones o ventas. Aplica `005-exclusive.sql` tras la migración 004. Cada UID tiene un tipo fijo. Personal compra y organiza tareas y hábitos. Business crea productos y gestiona ventas. ADS Manager publica publicidad en una sesión separada. Para otro tipo se requiere otra cuenta.
 Para habilitar la suscripción opcional se necesita un plan PayPal exclusivo de USD 4 mensuales sin cuota inicial ni períodos de prueba. Configurar TF_GT_BUSINESS_PLAN, TF_PAYPAL_MODE=live y las credenciales del comercio solo después de autorizar cobros. Mientras falte el plan, se muestra en pausa. El servidor contrasta el pago con PayPal al volver o al comprobar la suscripción. Al vencer se retira la prioridad hasta confirmar la renovación al entrar. Para reembolsos o disputas, el operador debe marcar revoked_at en business_checks. No hay conciliación automática de reembolsos.

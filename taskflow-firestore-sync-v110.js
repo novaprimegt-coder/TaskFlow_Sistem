@@ -645,7 +645,7 @@ async function init(){
  }
  await window.TaskFlowFirebase.initialize();
  if(window.TaskFlowFirebase.getMode&&window.TaskFlowFirebase.getMode()==='sdk'&&window.firebase&&window.firebase.auth){
-   window.firebase.auth().onAuthStateChanged(user=>changeAccount(user&&user.uid||null).catch(e=>warn('auth-state',e)));
+   window.firebase.auth().onAuthStateChanged(scanCurrentAccount);
    loadFirestore().then(db=>{firestoreDb=db;if(currentUid)listenForRemote(currentUid)})
     .catch(e=>warn('Firestore listener no disponible; se mantiene sincronización por eventos.',e));
  }else{
