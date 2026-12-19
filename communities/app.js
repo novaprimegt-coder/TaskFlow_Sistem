@@ -268,7 +268,7 @@
   }
   const expiry = (d) =>
     d.days
-      ? 'Acceso por ' + d.days + ' días'
+      ? 'Acceso por ' + d.days + (d.days === 1 ? ' día' : ' días')
       : d.mode === 'life'
         ? 'Vitalicia según condiciones'
         : 'Acceso sin vencimiento'
@@ -741,13 +741,13 @@
                 },
               )
     return [
-      'Detalle ' + (d.kind === 'colección' ? 'de la colección' : 'del ' + d.kind),
+      'Detalle ' + (['colección', 'rutina'].includes(d.kind) ? 'de la ' : 'del ') + d.kind,
       `<div class="kicker">${esc(d.topic)}</div>${title(d.title)}<span>${esc(d.seller)}</span>` +
         (d.bio ? hint(d.bio) : '') +
         (x.cover ? button('Ver portada', (b) => media(b, x.cover)) : '') +
         (x.result ? `<p>${esc(x.result)}</p>` : '') +
         (x.duration
-          ? `<strong>${x.duration} días de práctica</strong><div class="row">${icon('clock')}${x.minutes} minutos el primer día</div>`
+          ? `<strong>${x.duration} ${x.duration === 1 ? 'día' : 'días'} de práctica</strong><div class="row">${icon('clock')}${x.minutes} ${x.minutes === 1 ? 'minuto' : 'minutos'} el primer día</div>`
           : '') +
         (x.items.length
           ? card(
