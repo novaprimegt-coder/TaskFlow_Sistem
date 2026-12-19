@@ -18,11 +18,16 @@ try {
   await enter('conflicto',{phone_number:'+12020000000'})
   await enter('ajeno',{...phone,sub:'otro'})
   await enter('viaje')
+  const normal = {firebase:{sign_in_provider:'password'}}
   await enter('soloPerfil')
+  await enter('usuarioGT',normal)
+  await enter('sinRegistro',normal,null)
+  await enter('otraRegion',normal,{...fields,country:{stringValue:'MX'}})
+  await enter('sinPermiso',normal,{...fields,locationConsent:{booleanValue:false}})
   await enter('anon',{...phone,firebase:{sign_in_provider:'anonymous'}})
-  for (const uid of ['fuera','pais','rechazo','conflicto','ajeno','viaje','soloPerfil','anon'])
+  for (const uid of ['fuera','pais','rechazo','conflicto','ajeno','viaje','soloPerfil','anon','sinRegistro','otraRegion','sinPermiso'])
     assert.equal((await act(uid,'home')).enabled,false)
-  for (const uid of ['comercio','movil']) {
+  for (const uid of ['comercio','movil','usuarioGT']) {
     const profile = await act(uid,'home')
     assert.equal(profile.enabled,true)
     assert.equal(profile.bankEnabled,false)
@@ -34,6 +39,10 @@ try {
     assert.equal((await sql`select channel from tf_gt.people where uid=${uid}`)[0].channel,null)
     assert.equal((await sql`select count(*)::int n from tf_gt.audit where actor=${uid} and action='free_access'`)[0].n,1)
   }
+  const room = await act('usuarioGT', 'publish', draft({kind:'grupo',price:0,title:'Grupo libre'}))
+  await act('movil', 'join', room)
+  assert.equal((await act('movil','group',room)).title,'Grupo libre')
+  assert.equal((await sql`select count(*)::int n from tf_gt.orders`)[0].n,0)
   const free = draft({price:0,mode:'free'})
   await act('comercio','publish',free)
   assert.ok((await act('movil','catalog')).some(d=>d.id===free.id))

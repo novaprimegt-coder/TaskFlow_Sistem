@@ -65,8 +65,8 @@ try {
   console.log('PASS alta privada, bloqueo de evidencia antigua y purga de datos vencidos')
   const product = draft({ mode: 'month', days: 30 })
   await sql`update tf_gt.people set premium_source=null where uid='aula'`
-  await assert.rejects(act('aula', 'publish', product))
-  await sql`update tf_gt.people set premium_source='synthetic' where uid='aula'`
+  assert.equal((await act('aula', 'creator')).verified, true)
+  assert.equal((await act('aula', 'creator')).premium, false)
   const v = await act('aula', 'publish', product)
   const ticket = await sale('otro', v)
   const r = await act('otro', 'receipt', ticket)
@@ -80,7 +80,7 @@ try {
   await act('otro', 'cancel', renewal)
   assert.ok((await act('otro', 'receipt', renewal)).active)
   await op('hold', ticket)
-  assert.equal((await act('aula', 'wallet')).sums.dispute, 7000)
+  assert.equal((await act('aula', 'wallet')).sums.dispute, 10000)
   await op('resolve', ticket)
   assert.equal((await act('aula', 'wallet')).sums.dispute, 0)
   const date = (await sql`select (now() at time zone 'America/Guatemala')::date::text d`)[0].d

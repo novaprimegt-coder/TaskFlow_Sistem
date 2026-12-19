@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#030917">
 <meta name="referrer" content="no-referrer">
 <title>TaskFlow</title>
+<link rel="preload" href="./taskflow-loading-fhd-1080x1920.webp" as="image" fetchpriority="high">
+<link rel="preload" href="./taskflow-microslats.js?v=4-touch" as="script">
 <link rel="stylesheet" href="./taskflow-onboarding-v161.css?v=215">
 <style>
 :root{color-scheme:dark}
@@ -20,22 +22,26 @@ body{min-height:100dvh}
 .tfRetry{margin-top:18px;min-height:44px;border:1px solid #34e3ee;border-radius:12px;padding:10px 22px;background:#086577;color:#fff;font:800 14px system-ui,-apple-system,"Segoe UI",sans-serif}
 .tfRetry:focus-visible{outline:3px solid #fff;outline-offset:3px}
 
+</style>
+<style id="tfSplashStyles">
+#tfEntryProgress,#tfEntryProgress *{box-sizing:border-box}
+#tfEntryProgress{touch-action:none;overscroll-behavior:none}
 /* TaskFlow T85 — 1080x1920 Full HD artwork + original touch waves.
    Do not add a second splash illustration, footer or progress control. */
-#tfSplash{position:fixed;inset:0;z-index:2147483644;display:grid;place-items:center;overflow:hidden;overscroll-behavior:none;background:radial-gradient(ellipse at 50% 45%,#102c4d 0%,#030d1c 62%,#020713 100%)}
-#tfSplash[hidden]{display:none!important}
-.tfSplashArt{position:relative;width:min(100vw,56.25dvh);max-width:100%;aspect-ratio:9/16;max-height:100dvh;overflow:hidden;isolation:isolate;background:#030814;container-type:inline-size}
+#tfLiveSplash{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;overflow:hidden;overscroll-behavior:none;background:radial-gradient(ellipse at 50% 45%,#102c4d 0%,#030d1c 62%,#020713 100%)}
+#tfLiveSplash[hidden]{display:none!important}
+.tfSplashArt{position:relative;width:min(100vw,56.25vh);width:min(100vw,56.25dvh);max-width:100%;aspect-ratio:9/16;max-height:100dvh;overflow:hidden;isolation:isolate;background:#030814;container-type:inline-size}
 .tfSplashImage{position:relative;z-index:0;display:block;width:100%;height:100%;object-fit:contain;object-position:center;user-select:none;-webkit-user-drag:none;pointer-events:none;image-rendering:auto}
 .tfSplashFallback{position:absolute;inset:0;z-index:0;display:none;align-items:center;justify-content:center;text-align:center;background:radial-gradient(ellipse,#103257,#030814);color:#72effa;font-weight:900;font-size:clamp(32px,10cqw,64px)}
-#tfSplash.fallback .tfSplashImage{visibility:hidden}
-#tfSplash.fallback .tfSplashFallback{display:flex}
+#tfLiveSplash.fallback .tfSplashImage{visibility:hidden}
+#tfLiveSplash.fallback .tfSplashFallback{display:flex}
 .tfSplashParticles{position:absolute;inset:0;z-index:2;width:100%;height:100%;pointer-events:none}
-#tfSplash[data-phase="intro"] :is(.tfSplashImage,.tfSplashMeter){opacity:var(--tf-splash-reveal,0)}
-#tfSplash[data-phase="intro"] :is(.tfSplashTrack,#tfSplashPercent,#tfSplashSlats,.tfSplashWave){visibility:hidden}
-#tfSplash:not([data-phase="intro"]) .tfSplashParticles{display:none}
+#tfLiveSplash[data-phase="intro"] :is(.tfSplashImage,.tfSplashMeter){opacity:var(--tf-splash-reveal,0)}
+#tfLiveSplash[data-phase="intro"] :is(.tfSplashTrack,#tfSplashPercent,#tfSplashSlats,.tfSplashWave){visibility:hidden}
+#tfLiveSplash:not([data-phase="intro"]) .tfSplashParticles{display:none}
 /* Waves revive the previous tap animation without covering the HD image. */
 #tfSplashSlats{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;opacity:.07;mix-blend-mode:screen;transition:opacity .25s ease;mask-image:radial-gradient(ellipse 85% 83% at 50% 50%,transparent 37%,rgba(0,0,0,.3) 73%,#000 100%);-webkit-mask-image:radial-gradient(ellipse 85% 83% at 50% 50%,transparent 37%,rgba(0,0,0,.3) 73%,#000 100%)}
-#tfSplash.tf-slats-touched #tfSplashSlats{opacity:.33}
+#tfLiveSplash.tf-slats-touched #tfSplashSlats{opacity:.33}
 #tfSplashSlats canvas{display:block;width:100%;height:100%;pointer-events:none}
 .tfSplashWave{position:absolute;z-index:3;left:50%;top:50%;width:24px;height:24px;box-sizing:border-box;border:2px solid rgba(115,246,255,.96);border-radius:50%;pointer-events:none;box-shadow:0 0 15px 3px rgba(12,226,249,.74),inset 0 0 10px rgba(176,83,255,.75);background:radial-gradient(circle,rgba(8,232,248,.23),rgba(127,62,255,.12) 45%,transparent 70%);transform:translate(-50%,-50%) scale(.3);animation:tfSplashTouchWave .93s ease-out forwards}
 @keyframes tfSplashTouchWave{0%{opacity:.96;transform:translate(-50%,-50%) scale(.3)}34%{opacity:.85}100%{opacity:0;transform:translate(-50%,-50%) scale(10)}}
@@ -50,9 +56,10 @@ body{min-height:100dvh}
 </style>
 </head>
 <body>
-<div id="tfSplash" role="status" aria-label="Inicio de TaskFlow" data-phase="intro">
+<div id="tfEntryProgress">
+<div id="tfLiveSplash" role="status" aria-label="Inicio de TaskFlow" data-phase="intro">
  <div class="tfSplashArt">
-  <img class="tfSplashImage" src="./taskflow-loading-fhd-1080x1920.webp" alt="TaskFlow — Organiza · Avanza · Cumple" width="1080" height="1920" fetchpriority="high" decoding="async" onerror="document.getElementById('tfSplash').classList.add('fallback')">
+  <img class="tfSplashImage" src="./taskflow-loading-fhd-1080x1920.webp" alt="TaskFlow — Organiza · Avanza · Cumple" width="1080" height="1920" fetchpriority="high" decoding="sync" onerror="document.getElementById('tfLiveSplash').classList.add('fallback')">
   <div class="tfSplashFallback" aria-hidden="true">TaskFlow</div>
   <canvas class="tfSplashParticles" aria-hidden="true"></canvas>
   <div id="tfSplashSlats" aria-hidden="true"></div>
@@ -61,16 +68,17 @@ body{min-height:100dvh}
   </div>
  </div>
 </div>
+</div>
 <div id="tfBoot" role="alert" aria-live="assertive" hidden><div class="tfCard"><p class="tfErr" id="tfErr">No fue posible iniciar TaskFlow. Comprueba tu conexión y vuelve a intentarlo.</p><button class="tfRetry" type="button" onclick="location.reload()">Reintentar</button></div></div>
 
-<script src="./taskflow-microslats.js?v=3-fhd-touch-20261107" defer></script>
+<script src="./taskflow-microslats.js?v=4-touch"></script>
 <script src="./taskflow-policies-v161.js?v=213"></script>
 
 <script>
 (async function(){
 'use strict';
 const boot=document.getElementById('tfBoot');
-const splash=document.getElementById('tfSplash');
+const splash=document.getElementById('tfLiveSplash');
 const splashMeter=document.getElementById('tfSplashMeter');
 try {
  if (!window.TaskFlowPoliciesV161.isAccepted()) {
@@ -85,18 +93,33 @@ try {
  boot.classList.add('error');
  return;
 }
-// El porcentaje impreso en el fondo debe quedar cubierto en los tres
-// documentos. Conservar el último valor real al reconstruir la interfaz.
+// El cargador independiente se activa si encuentra #tfSplash. Mantener un
+// identificador propio permite usar una sola barra, un solo reloj y las mismas ondas.
+const panel=document.getElementById('tfEntryProgress');
 splash.dataset.phase='loading';
 splashMeter.removeAttribute('aria-hidden');
-const cover='<style id="tfEntryCover">'+document.getElementById('tfMeterStyles').textContent+
- '#tfEntryProgress[hidden]{display:grid!important;place-items:center;position:fixed;inset:0;z-index:2147483647;background:#030814;touch-action:none}'+
- '#tfEntryProgress>div{width:min(100vw,56.25vh);width:min(100vw,56.25dvh);aspect-ratio:9/16;position:relative;container-type:inline-size;background:url("./taskflow-loading-fhd-1080x1920.webp") center/contain no-repeat}'+
+window.TaskFlowMicroSlats?.start?.();
+const cover='<style id="tfEntryCover">'+document.getElementById('tfSplashStyles').textContent+
+ document.getElementById('tfMeterStyles').textContent+
  'html,body{overflow:hidden!important;overscroll-behavior:none!important}'+
  'body>.wrap{visibility:hidden!important;pointer-events:none!important}'+
- 'body:has(#boot.error) #tfEntryProgress[hidden]{display:none!important}'+
+ 'html:has(#boot.error) #tfEntryProgress{display:none!important}'+
  '</style>';
 window.__tfEntryCover=cover;
+window.__tfPinSplash=()=>{
+ if(!panel.isConnected)document.documentElement.appendChild(panel);
+ window.TaskFlowMicroSlats?.resume?.();
+};
+window.__tfWritePage=html=>{
+ // Fijar la portada antes de cualquier recurso bloqueante del nuevo documento.
+ const pin=cover+'<script>window.__tfPinSplash();<'+'/script>';
+ // Mover al principio el estilo que T57 también proporciona a clientes anteriores.
+ html=html.replace(cover,'').replace(/<head(?:\s[^>]*)?>/i,tag=>tag+pin);
+ panel.remove();
+ document.open();document.write(html);document.close();
+ window.__tfPinSplash();
+ window.__tfProgress();
+};
 // Un solo reloj sobrevive a las dos reconstrucciones del documento.
 const SPLASH_MS=10000,start=performance.now();
 let frame,progress=0,mounted=false,complete=null;
@@ -123,13 +146,13 @@ const setProgress=window.__tfProgress=()=>{
  paintProgress();
 };
 setProgress();
-window.__tfEntryMarkup=()=>'<div id="tfEntryProgress" hidden><div>'+(document.getElementById('tfSplashMeter')||splashMeter).outerHTML+'</div></div>';
 window.__tfPrepareEntry=()=>{
  window.__tfEntryReady=new Promise(resolve=>{
   document.addEventListener('DOMContentLoaded',()=>{
    complete=()=>{
     if(!window.TaskFlowEntryAdV56){
      window.__tfEntryTimedOut=true;
+     window.__tfFinishSplash?.();
      document.getElementById('tfEntryCover')?.remove();
      document.getElementById('tfEntryProgress')?.remove();
     }
@@ -165,17 +188,24 @@ for(let i=0;i<3;i++)void warmWorker();
 for(const origin of ['https://vgjpzvkfzahziwzwwkbx.supabase.co','https://firestore.googleapis.com','https://www.gstatic.com']){
  const link=document.createElement('link');link.rel='preconnect';link.href=origin;link.crossOrigin='anonymous';document.head.append(link);
 }
-function endSplash(){
+window.__tfFinishSplash=function endSplash(){
  try{window.TaskFlowMicroSlats?.stop()}catch(_){}
  splash.hidden=true;
-}
+ panel.remove();
+ cancelAnimationFrame(frame);
+ delete window.__tfPinSplash;
+ delete window.__tfWritePage;
+ delete window.__tfFinishSplash;
+ delete window.__tfProgress;
+ delete window.__tfPrepareEntry;
+};
 const parts=["t57/runtime-00.txt","t57/runtime-01.txt","t57/runtime-02.txt","t57/runtime-03.txt","t57/runtime-04.txt","t57/runtime-05.txt","t57/runtime-06.txt","t57/runtime-07.txt","t57/runtime-08.txt","t57/runtime-09.txt","t57/runtime-19.txt","t57/runtime-20.txt","t57/runtime-21.txt","t57/runtime-22.txt","t57/runtime-23.txt","t57/runtime-24.txt"];
 try{
  // Limitar conexiones simultáneas evita saturar redes móviles y WebViews.
  const texts=new Array(parts.length);
  let next=0;
  async function loadPart(p){
-   const version=p==='t57/runtime-00.txt'?'?v=177-aprendizaje-clics':/^t57\/runtime-0[012]\.txt$/.test(p)?'?v=63-no-splash-assets-20261106':p==='t57/runtime-06.txt'?'?v=173-perfil-editable-autenticacion-reg206':p==='t57/runtime-24.txt'?'?v=192-rutinas-reloj-cierre-age199-reg206-profile207-chromatic210-modals211-center-anime212-polish-visual214-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-priority-v12-15-quality-v12-16-entry-v12-20-rotation-v12-21-strict-v12-22-fhd-v12-23-range-v12-25-retry-v12-26-entry-v12-28-drive-gt2':p==='t57/runtime-03.txt'?'?v=192-rutinas-inicio-cierre':p==='t57/runtime-19.txt'?'?v=195-iconos-precision-age199-avatar201-v202-profile207-discipline208-center209-location214-monitor215-alert216-registry-v1-ads-multi-placement-v12-3-late-delivery-v12-6-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-priority-v12-15-quality-v12-16-entry-v12-20-rotation-v12-21-strict-v12-22-fhd-v12-23-range-v12-25-retry-v12-26-entry-v12-28-drive-gt2':p==='t57/runtime-09.txt'?'?v=158-vector-catalog-20261111':'?v=57-ads21-paypal6-dailyfix1';
+   const version=p==='t57/runtime-00.txt'?'?v=177-aprendizaje-clics':/^t57\/runtime-0[012]\.txt$/.test(p)?'?v=63-no-splash-assets-20261106':p==='t57/runtime-06.txt'?'?v=173-perfil-editable-autenticacion-reg206':p==='t57/runtime-24.txt'?'?v=192-rutinas-reloj-cierre-age199-reg206-profile207-chromatic210-modals211-center-anime212-polish-visual214-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-priority-v12-15-quality-v12-16-entry-v12-20-rotation-v12-21-strict-v12-22-fhd-v12-23-range-v12-25-retry-v12-26-entry-v12-28-drive-gt3':p==='t57/runtime-03.txt'?'?v=192-rutinas-inicio-cierre':p==='t57/runtime-19.txt'?'?v=195-iconos-precision-age199-avatar201-v202-profile207-discipline208-center209-location214-monitor215-alert216-registry-v1-ads-multi-placement-v12-3-late-delivery-v12-6-video-buffer-v12-9-v12-10-entry-v12-11-offline-v12-12-priority-v12-15-quality-v12-16-entry-v12-20-rotation-v12-21-strict-v12-22-fhd-v12-23-range-v12-25-retry-v12-26-entry-v12-28-drive-gt3':p==='t57/runtime-09.txt'?'?v=158-vector-catalog-20261111':'?v=57-ads21-paypal6-dailyfix1';
    const url='./'+p+version;
    for(let attempt=0;attempt<2;attempt++){
      const controller=new AbortController();
@@ -201,12 +231,10 @@ try{
    }
  }
  await Promise.all(Array.from({length:Math.min(6,parts.length)},()=>worker()));
- const html=texts.join('').replace('<head>',()=>'<head>'+cover)
-  .replace('<body>',()=>'<body>'+window.__tfEntryMarkup());
+ const html=texts.join('');
  if(!html.toLowerCase().includes('<!doctype html>')||!html.includes('TF_T57')||!/<\/html>\s*$/i.test(html))throw new Error('INVALID');
- endSplash();
- document.open();document.write(html);document.close();
-}catch(error){console.warn('TaskFlow: fallo de arranque',error&&error.message||error);endSplash();boot.hidden=false;boot.classList.add('error')}
+ window.__tfWritePage(html);
+}catch(error){console.warn('TaskFlow: fallo de arranque',error&&error.message||error);window.__tfFinishSplash?.();boot.hidden=false;boot.classList.add('error')}
 })();
 </script>
 </body>

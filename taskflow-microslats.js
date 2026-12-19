@@ -3,11 +3,15 @@
 (function(){
 'use strict';
 if(window.TaskFlowMicroSlats)return;
-let active=null;
-window.TaskFlowMicroSlats={stop:function(){if(active){active.stop();active=null}},isRunning:function(){return !!active}};
-const root=document.getElementById('tfSplash');
+let active=null,started=false;
+window.TaskFlowMicroSlats={start,resume(){active?.resume()},stop:function(){if(active){active.stop();active=null}},isRunning:function(){return !!active}};
+if(document.getElementById('tfSplash'))start();
+function start(){
+if(started)return;
+const root=document.getElementById('tfLiveSplash')||document.getElementById('tfSplash');
 const host=document.getElementById('tfSplashSlats');
 if(!root||!host||root.hidden)return;
+started=true;
 /* Respuesta táctil nativa incluso cuando Android no permite WebGL2. */
 let lastPulse=-1000,pulseTimer=0;
 function touchPoint(event){
@@ -24,8 +28,11 @@ function pulse(event){
  lastPulse=now;
  const wave=document.createElement('span');
  wave.className='tfSplashWave';
- wave.style.left=p.x+'px';wave.style.top=p.y+'px';
- host.parentElement.appendChild(wave);
+ // La onda sigue el dedo también en los márgenes de la imagen 9:16.
+ const point=event.changedTouches?.[0]||event.touches?.[0]||event;
+ const surface=root.getBoundingClientRect();
+ wave.style.left=(point.clientX-surface.left)+'px';wave.style.top=(point.clientY-surface.top)+'px';
+ root.appendChild(wave);
  wave.addEventListener('animationend',()=>wave.remove(),{once:true});
  setTimeout(()=>wave.remove(),1100);
  root.classList.add('tf-slats-touched');
@@ -44,7 +51,8 @@ window.TaskFlowMicroSlats.stop=function(){
  root.removeEventListener('touchstart',pulse);
  clearTimeout(pulseTimer);
  root.classList.remove('tf-slats-touched');
- host.parentElement.querySelectorAll('.tfSplashWave').forEach(node=>node.remove());
+ root.querySelectorAll('.tfSplashWave').forEach(node=>node.remove());
+ delete window.TaskFlowMicroSlats;
 };
 try{
  const reduced=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -269,7 +277,14 @@ try{
   frameId=requestAnimationFrame(frame);
  }
  function stop(){dispose()}
- active={stop};
+ function resume(){
+  if(stopped)return;
+  document.addEventListener('visibilitychange',visibility,{passive:true});
+  if(windowResize)window.addEventListener('resize',windowResize,{passive:true});
+  cancelAnimationFrame(frameId);
+  frameId=requestAnimationFrame(frame);
+ }
+ active={stop,resume};
  root.addEventListener('pointerdown',onPointerDown,{passive:true});
  root.addEventListener('pointermove',onPointerMove,{passive:true});
  root.addEventListener('touchstart',onPointerDown,{passive:true});
@@ -280,4 +295,5 @@ try{
  else{windowResize=()=>{viewW=0};window.addEventListener('resize',windowResize,{passive:true})}
  frameId=requestAnimationFrame(frame);
 }catch(error){console.warn('TaskFlow MicroSlats: animación opcional no disponible',error&&error.message);if(active){active.stop();active=null}const c=host.querySelector('canvas');if(c)c.remove()}
+}
 })();

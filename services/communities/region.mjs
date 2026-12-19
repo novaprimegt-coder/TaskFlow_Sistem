@@ -9,11 +9,12 @@ export async function openFreeProfile(db, uid, claims, readRegistration) {
   const country = row.registration_country
   const phone = claims.phone_number
   if ((country && country !== 'GT') || (phone && !/^\+502\d{8}$/.test(phone))) return
-  if (country !== 'GT' && !phone) return
+  // Una cuenta normal registrada en TaskFlow no necesita ser anunciante.
+  if (!country && !phone && !claims.firebase?.sign_in_provider) return
   const profile = await readRegistration().catch(() => null)
   if (profile?.country?.stringValue !== 'GT' || profile.locationConsent?.booleanValue !== true) return
   const alias = 'Miembro ' + crypto.randomUUID().slice(0, 12)
-  const source = country === 'GT' ? 'registration+ads' : 'registration+firebase-phone'
+  const source = country === 'GT' ? 'registration+ads' : phone ? 'registration+firebase-phone' : 'registration+firebase'
   await db`with added as (
     insert into tf_gt.people(uid,handle,account_country,channel_country,reviewed)
     select ${uid},${alias},'GT','GT',true from tf_gt.policy

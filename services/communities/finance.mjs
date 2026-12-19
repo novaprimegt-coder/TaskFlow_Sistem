@@ -17,7 +17,7 @@ export async function finance(c) {
     )
     const v = await offer(s, id(p.id))
     check(
-      v.sellable &&
+      v.kind !== 'grupo' && v.sellable &&
         v.price > 0 &&
         v.creator !== u &&
         v.price === p.price &&
@@ -121,15 +121,13 @@ export async function finance(c) {
     await lock(s, 'wallet:' + o.creator)
     await s`insert into payments values(${o.channel},${x},${event},${o.id},${o.price},${time})`
     await s`update orders set state='confirmed',confirmed=now(),release_at=now()+make_interval(days=>${o.receipt.releaseDays}) where id=${o.id}`
-    const { fee, net } = split(o.price)
-    await move(o.creator, o.id, 'sale', 'clearing', 'commission', fee)
-    await move(o.creator, o.id, 'sale', 'clearing', 'pending', net)
+    await move(o.creator, o.id, 'sale', 'clearing', 'pending', o.price)
     await grant(s, { ...o, days: o.receipt.days }, o.id)
     if (cfg.attribution_hours)
       await s`insert into attribution select ${o.id},token from clicks where uid=${o.buyer} and item=${o.item} and version=${o.version} and opened<=${o.created} and opened>=now()-make_interval(hours=>${cfg.attribution_hours}) order by opened desc limit 1`
     await notify(o.buyer, 'confirmed', o.id, 'Compra confirmada · ' + o.receipt.title)
     await notify(o.creator, 'sale', o.id, 'Venta confirmada · ' + o.receipt.title)
-    return { id: o.id, fee, net }
+    return { id: o.id, fee: 0, net: o.price }
   }
   if (['refund', 'hold', 'resolve', 'release'].includes(a)) {
     staff('finance')
@@ -137,7 +135,6 @@ export async function finance(c) {
     check(o && o.creator !== u && o.buyer !== u && o.state === 'confirmed', 'Venta no disponible', 409)
     await lock(s, 'wallet:' + o.creator)
     const base = o.price - o.refunded,
-      { net, fee } = split(base),
       bucket = o.released ? 'available' : 'pending'
     async function freeze() {
       if (o.released && (await available(s, o.creator)) < 0) {
@@ -153,22 +150,20 @@ export async function finance(c) {
     }
     if (a === 'release') {
       check(o.due && !o.released && !o.disputed, 'Aún no se puede liberar', 409)
-      await move(o.creator, o.id, a, 'pending', 'available', net)
+      await move(o.creator, o.id, a, 'pending', 'available', base)
       await s`update orders set released=true where id=${o.id}`
     } else if (a === 'hold' || a === 'resolve') {
       const hold = a === 'hold'
       check(hold !== o.disputed, 'Estado de disputa incorrecto', 409)
-      await move(o.creator, o.id, a + ':' + p.key, hold ? bucket : 'dispute', hold ? 'dispute' : bucket, net)
+      await move(o.creator, o.id, a + ':' + p.key, hold ? bucket : 'dispute', hold ? 'dispute' : bucket, base)
       await s`update orders set disputed=${hold} where id=${o.id}`
       await freeze()
     } else {
       const amount = num(p.amount, 1, base),
-        residual = split(base - amount),
         external = str(p.external)
       const k = 'refund:' + external
       await s`insert into adjustments values(${external},${o.id},${amount},${str(p.reason)},now())`
-      await move(o.creator, o.id, k, 'commission', 'clearing', fee - residual.fee)
-      await move(o.creator, o.id, k, o.disputed ? 'dispute' : bucket, 'clearing', net - residual.net)
+      await move(o.creator, o.id, k, o.disputed ? 'dispute' : bucket, 'clearing', amount)
       await s`update orders set refunded=refunded+${amount},state=case when ${amount === base} then 'refunded' else state end,disputed=disputed and ${amount < base} where id=${o.id}`
       if (amount === base)
         await s`update rights set revoked=true where source in(select id from grants where sale=${o.id})`
@@ -176,7 +171,7 @@ export async function finance(c) {
       const debt = Math.max(0, -(await available(s, o.creator)))
       if (debt) await move(o.creator, o.id, k, 'recovery', 'available', debt)
       await notify(o.buyer, 'refund', o.id + ':' + p.key, 'Devolución registrada · ' + o.receipt.title)
-      return { fee: fee - residual.fee, net: net - residual.net }
+      return { fee: 0, net: amount }
     }
     return { ok: true }
   }
@@ -187,7 +182,7 @@ export async function finance(c) {
     const [bank] =
       await s`select id,bank,kind,last4 from verification where uid=${u} and state='current' and sealed is not null and expires>now()`
     const rows =
-      await s`select l.ref,l.kind,l.src,l.dst,l.amount,l.at,o.receipt->>'title' title,o.price,o.refunded,o.released,o.disputed from ledger l left join orders o on o.id=l.ref where l.uid=${u} and l.dst<>'commission' and l.src<>'commission' order by seq desc`
+      await s`select l.ref,l.kind,l.src,l.dst,l.amount,l.at,o.receipt->>'title' title,o.price,o.refunded,o.released,o.disputed from ledger l left join orders o on o.id=l.ref where l.uid=${u} order by seq desc`
     return {
       sums,
       bank,
@@ -195,13 +190,14 @@ export async function finance(c) {
       enabled: !!(gt && cfg.withdrawals && bank && me.identity_verified),
       rows,
       payouts:
-        await s`select p.id,p.amount,p.state,p.created,p.reason,v.bank,v.last4,t.paid_at,right(t.reference,6) reference from payouts p join verification v on v.id=p.bank_id left join transfers t on t.id=p.id where p.uid=${u} order by p.created desc`,
+        await s`select p.id,p.amount,p.fee,p.amount-p.fee net,p.state,p.created,p.reason,v.bank,v.last4,t.paid_at,right(t.reference,6) reference from payouts p join verification v on v.id=p.bank_id left join transfers t on t.id=p.id where p.uid=${u} order by p.created desc`,
     }
   }
   if (a === 'payout') {
     check(cfg.withdrawals && gt && me.identity_verified)
     await lock(s, 'wallet:' + u)
     const amount = num(p.amount, 60000)
+    const { fee, net } = split(amount)
     const [bank] =
       await s`select id from verification where uid=${u} and state='current' and sealed is not null and expires>now() and id=${id(p.bank)} for share`
     check(bank, 'Verifica la cuenta de destino')
@@ -212,10 +208,10 @@ export async function finance(c) {
     )
     await mfa()
     const [r] =
-      await s`insert into payouts(uid,bank_id,amount,state) values(${u},${bank.id},${amount},'reserved') returning id,state`
+      await s`insert into payouts(uid,bank_id,amount,fee,state) values(${u},${bank.id},${amount},${fee},'reserved') returning id,state`
     await move(u, r.id, 'reserve', 'available', 'reserved', amount)
     await notify(u, 'reserved', r.id, 'Solicitud reservada')
-    return r
+    return { ...r, amount, fee, net }
   }
   if (a === 'transfer') {
     staff('finance')
@@ -235,7 +231,9 @@ export async function finance(c) {
       409,
     )
     await lock(s, 'wallet:' + r.uid)
-    check(p.amount === r.amount && p.bank === r.bank_id)
+    const net = r.amount - r.fee
+    const bankAmount = ['sending', 'uncertain', 'paid', 'notSent', 'returned'].includes(p.state)
+    check(p.amount === (bankAmount ? net : r.amount) && p.bank === r.bank_id, 'El importe o destino no coincide', 422)
     if (p.state === 'sending')
       check(
         cfg.withdrawals &&
@@ -254,16 +252,20 @@ export async function finance(c) {
           .length,
         'Falta el comprobante privado',
       )
-      await s`insert into transfers values(${r.id},${str(p.reference)},${when},${r.amount},${str(p.proof)})`
-      await move(r.uid, r.id, 'transfer', 'reserved', 'paid', r.amount)
+      await s`insert into transfers values(${r.id},${str(p.reference)},${when},${net},${str(p.proof)})`
+      await move(r.uid, r.id, 'transfer', 'reserved', 'paid', net)
+      await move(r.uid, r.id, 'withdrawalFee', 'reserved', 'commission', r.fee)
     } else if (['rejected', 'notSent', 'returned'].includes(p.state)) {
       str(p.reason)
       if (p.state !== 'rejected')
-        await s`insert into adjustments(external_id,amount,reason) values(${str(p.proof)},${r.amount},${r.id + ' ' + p.reason})`
-      if (p.state === 'returned') await s`update verification set state='old' where id=${r.bank_id}`
-      await move(r.uid, r.id, p.state, p.state === 'returned' ? 'paid' : 'reserved', 'available', r.amount)
+        await s`insert into adjustments(external_id,amount,reason) values(${str(p.proof)},${net},${r.id + ' ' + p.reason})`
+      if (p.state === 'returned') {
+        await s`update verification set state='old' where id=${r.bank_id}`
+        await move(r.uid, r.id, 'returned', 'paid', 'available', net)
+        await move(r.uid, r.id, 'feeReversal', 'commission', 'available', r.fee)
+      } else await move(r.uid, r.id, p.state, 'reserved', 'available', r.amount)
       const [rec] = await s`select amount from balances where uid=${r.uid} and account='recovery'`
-      if (rec?.amount < 0 && p.state !== 'returned')
+      if (rec?.amount < 0)
         await move(r.uid, r.id, 'offset', 'available', 'recovery', Math.min(r.amount, -Number(rec.amount)))
     }
     await s`update payouts set state=${p.state},operator=${u},updated=now(),reason=${p.reason || null} where id=${r.id}`
@@ -274,7 +276,7 @@ export async function finance(c) {
     staff('finance')
     return {
       payouts:
-        await s`select p.*,v.bank,v.last4 from payouts p join verification v on v.id=p.bank_id order by created desc`,
+        await s`select p.*,p.amount-p.fee net,v.bank,v.last4 from payouts p join verification v on v.id=p.bank_id order by created desc`,
       sales:
         await s`select id,state,price,channel,disputed,refunded,released,created,release_at,release_at<=now() due from orders order by created desc`,
       differences: await s`select * from differences where resolved is null`,

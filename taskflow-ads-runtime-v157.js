@@ -1176,6 +1176,7 @@ async function revealApp(){
  if(!cover)return;
  window.TaskFlowAdsV50.refresh();
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  window.__tfFinishSplash?.();
   cover.remove();
   document.getElementById('tfEntryProgress')?.remove();
   document.dispatchEvent(new Event('taskflow:home-visible'));

@@ -25,11 +25,11 @@ async function validate(s, u, d, cfg, me) {
     )
     check(
       (await s`select 1 from sellers where uid=${u}`).length,
-      'Se requieren Premium, identidad y cuenta bancaria verificados',
+      'Verifica tu identidad y tu cuenta bancaria para vender',
     )
     if (mode === 'life') check(cfg.lifetime_terms, 'Faltan condiciones de vigencia')
   }
-  const days = mode === 'life' ? null : !price && !d.days ? null : num(d.days)
+  const days = group || mode === 'life' ? null : !price && !d.days ? null : num(d.days)
   const data = {
     title,
     kind,
@@ -110,7 +110,10 @@ async function validate(s, u, d, cfg, me) {
       data.items.push(nested)
     }
   }
-  if (pack) check(data.items.length, 'Añade contenido a la colección', 422)
+  if (pack) {
+    check(data.items.length, 'Añade contenido a la colección', 422)
+    check(!price || data.items.some(x => x.kind !== 'grupo'), 'Las comunidades siempre son gratuitas', 422)
+  }
   return data
 }
 export async function content(c) {
@@ -184,6 +187,7 @@ export async function content(c) {
       verified: !!(await s`select 1 from sellers where uid=${u}`).length,
       terms: cfg.terms,
       periods: cfg.sales ? cfg.periods : [],
+      draftPeriods: cfg.periods || [],
       drafts:
         await s`select d.id,d.data,o.version,o.published from drafts d left join offers o using(id) where d.creator=${u} order by d.updated desc`,
     }
@@ -195,8 +199,12 @@ export async function content(c) {
       check((await s`update offers set published=false where id=${key} and creator=${u}`).count)
       return { id: key }
     }
-    const d = p.data
+    let d = p.data
     check(d && JSON.stringify(d).length < 180000, 'Borrador demasiado grande', 422)
+    if (d.kind === 'grupo') {
+      check(d.price === 0, 'Las comunidades siempre son gratuitas', 422)
+      d = { ...d, days: null, mode: 'free' }
+    }
     const written =
       await s`insert into drafts values(${key},${u},${s.json(d)},now()) on conflict(id) do update set data=excluded.data,updated=now() where drafts.creator=${u} returning id`
     check(written.length)

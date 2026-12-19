@@ -34,7 +34,7 @@ export async function fresh() {
   await db.unsafe(
     'create role tf_test_only;create role service_role;create table public.taskflow_ads_delivery_campaigns(campaign_id text,owner_uid text,is_eligible boolean);create table public.taskflow_ads_delivery_selections(selection_token uuid,campaign_id text,creative_id text,click_at timestamptz);',
   )
-  for (const f of ['001.sql', '002-ads.sql'])
+  for (const f of ['001.sql', '002-ads.sql', '003-free-communities.sql'])
     await db.unsafe(await readFile(new URL('../' + f, import.meta.url), 'utf8'))
   await db.end()
   await sql`update tf_gt.policy set communities=true,sales=true,withdrawals=true,promotions=true,channel='direct',terms='Acceso personal. Solicita revisión desde Mis compras.',receiver='Banco de ejemplo · 00000000',support='Soporte de TaskFlow',release_days=0,retention_days=15,periods=array['once','month','year']`
@@ -111,6 +111,6 @@ export const debit = (amount, bank) => ({ amount, bank })
 export async function transfer(user, r, state, extra = {}) {
   if (state === 'paid')
     await sql`insert into tf_gt.assets(id,owner,purpose,checked,bytes,mime,storage_key) values(${extra.proof},${user},'proof',true,100,'image/png',${key()})`
-  const p = { id: r.id, amount: r.amount, bank: r.bank_id, expected: r.state, state, ...extra }
+  const p = { id: r.id, amount: ['assigned', 'rejected'].includes(state) ? r.amount : r.amount - r.fee, bank: r.bank_id, expected: r.state, state, ...extra }
   return act(user, 'transfer', state === 'assigned' ? p : await auth(user, 'transfer', p))
 }

@@ -51,6 +51,9 @@
     release: 'Liberación',
     reserve: 'Reserva',
     transfer: 'Transferencia',
+    withdrawalFee: 'Comisión por retiro',
+    feeReversal: 'Devolución de comisión',
+    commission: 'Comisión',
     hold: 'Retención',
     resolve: 'Resolución',
     refund: 'Devolución',
@@ -335,21 +338,23 @@
       'layers',
       `<span class="aqua">${active.length} ${active.length === 1 ? 'activa' : 'activas'}</span>`,
     )
-    if (home.enabled) tile += quick('communities', 'Comunidades', 'people')
+    const communityLink = quick('communities', 'Comunidades', 'people')
+    const retry = uid && !allowed && (home.unavailable || (home.enabled === false && home.gt == null))
+    if (home.enabled) tile += communityLink
     tile += quick('more', 'Mi cuenta y compras', 'list')
     shelf(
       'tfGtHome',
       document.getElementById('v32MandatoryMissions') || document.querySelector('.wrap')?.lastElementChild,
-      allowed ? tile : '',
+      allowed ? tile : retry ? communityLink : '',
     )
     shelf(
       'tfGtProfile',
       document.getElementById('tfProfileUserBox'),
       allowed
-        ? quick('purchases', 'Mis compras', 'list') +
-            (home.enabled ? quick('creator', 'Panel de creador', 'layers') : '') +
+        ? (home.enabled ? communityLink + quick('creator', 'Panel de creador', 'layers') : '') +
+            quick('purchases', 'Mis compras', 'list') +
             quick('wallet', 'Mis ganancias', 'book')
-        : '',
+        : retry ? communityLink : '',
       true,
     )
     const h = document.querySelector('#windowContainer.open #windowContent .v27-kind-chip.habits')
@@ -916,11 +921,27 @@
     ]
   }
   async function communities(tab = 0, offset = 0) {
+    if (!home.enabled) {
+      await window.TaskFlowRegistrationV204?.flush?.()
+      await refresh()
+      if (!home.enabled)
+        return [
+          'Comunidades',
+          card(title('Acceso gratuito en Guatemala') +
+            hint('Revisa que tu cuenta de TaskFlow tenga el registro completo y el país confirmado.')) +
+            primary('Volver a verificar', render),
+        ]
+    }
     const data = tab === 1 ? null : await api('groups')
     let html = tabs(['Mis grupos', 'Explorar', 'Invitaciones'], tab, (i) => replace(communities, i)),
       init
     if (tab === 0) {
-      html += button(icon('plus') + ' Crear grupo', () => go(newGroup))
+      html += card(
+        title('Tu comunidad') +
+          hint('Crear un grupo y unirte a otros es gratis.') +
+          primary('Crear grupo', () => go(newGroup)),
+        'hero',
+      )
       html += data.groups
         .filter((x) => x.status !== 'approved')
         .map((x) =>
@@ -935,7 +956,7 @@
           ),
         )
         .join('')
-      html += link('Panel de creador', () => go(creator))
+      html += row('Panel de creador', () => go(creator), '', 'layers')
     } else if (tab === 1) {
       const rows = await api('catalog', {
         page: offset,
@@ -982,7 +1003,7 @@
           .filter((x) => x.status === 'approved')
           .map((x) => row(x.title, () => go(detail, x.id), 'Solicitud aceptada'))
           .join('') +
-        hint('Los enlaces de invitación abren la ficha. Las comunidades de pago requieren una compra confirmada.')
+        hint('Las invitaciones abren la ficha del grupo. Unirte es gratis.')
     return ['Comunidades', html, init]
   }
   function newGroup() {
@@ -1180,7 +1201,7 @@
         html += link('Salir del grupo', async () => {
           if (
             confirm(
-              'Conservarás el acceso comprado y el avance. Puedes volver desde Mis grupos durante la vigencia. ¿Salir?',
+              'Conservarás tu avance. Puedes volver desde Mis grupos. ¿Salir?',
             )
           ) {
             await api('leave', { id })
@@ -1279,11 +1300,12 @@
       'Panel de creador',
       card(
         title(
-          !c.periods.length ? 'Publica contenido gratuito' : c.verified ? 'Ventas habilitadas' : c.premium ? 'Verifica tu identidad' : 'Crea tu primer borrador',
+          !c.periods.length ? 'Publica contenido gratuito' : c.verified ? 'Ventas habilitadas' : 'Crea tu primer borrador',
         ) +
-          hint(
-            !c.periods.length ? 'Puedes crear rutinas, cursos, colecciones y grupos sin costo.' : 'Para vender necesitas Premium, DPI y cuenta bancaria verificados. El modo sin anuncios es independiente.',
-          ) +
+          hint('Crear y publicar es gratis. Recibes el precio completo de cada venta en tu saldo. La comisión del 30 % se aplica únicamente al retirar.') +
+          (!c.periods.length
+            ? hint('Las ventas están en pausa. Puedes preparar cursos con precio y guardarlos como borradores.')
+            : !c.verified ? hint('Verifica tu identidad y cuenta bancaria para vender. No necesitas Premium.') : '') +
           (home.bankEnabled === false ? '' : link('Identidad y banco', () => go(bankForm))),
         'hero',
       ) +
@@ -1334,6 +1356,7 @@
     async function collect() {
       for (const k of ['title', 'topic', 'result', 'sample', 'rules', 'kind']) d[k] = val(k)
       for (const k of ['private', 'locked', 'promote']) d[k] = on(k)
+      if (d.kind === 'grupo') Object.assign(d, { price: 0, days: null, mode: 'free' })
       d.items = all('[data-include]:checked').map((x) => x.value)
       d.lessons.forEach((l, i) => {
         for (const k of ['name', 'instructions', 'example', 'minutes', 'day'])
@@ -1449,15 +1472,17 @@
           await api('save', draft)
           note('Borrador guardado')
         }) +
-        primary('Continuar al precio', async () => {
+        button('Continuar al precio', async () => {
           await collect()
           await api('save', draft)
-          await go(pricing, c)
-        }),
+          await go(d.kind === 'grupo' ? preview : pricing, c)
+        }, 'primary', 'id="reviewContent"'),
       () => {
         const changeKind = () => {
           $('#lessons').hidden = !['curso', 'rutina'].includes(val('kind'))
           $('#groupFields').hidden = val('kind') !== 'grupo'
+          $('#reviewContent').textContent =
+            val('kind') === 'grupo' ? 'Revisar grupo gratuito' : 'Continuar al precio'
         }
         $('[name="kind"]').onchange = changeKind
         changeKind()
@@ -1466,13 +1491,17 @@
   }
   function pricing(c) {
     const d = draft.data
+    const periods = d.kind === 'curso' ? c.draftPeriods || c.periods : c.periods
     const recalc = () => {
       try {
-        const price = val('mode') === 'free' ? 0 : money(val('price')),
-          fee = Math.floor((30 * price + 50) / 100)
-        $('#split').innerHTML =
-          pair('Comisión de TaskFlow (30 %)', Q(fee)) +
-          pair('<span class="aqua">Recibirás por venta</span>', Q(price - fee))
+        const free = val('mode') === 'free'
+        const field = $('[name="price"]')
+        if (field) field.closest('label').hidden = free
+        $('#split').innerHTML = free
+          ? hint('El acceso será gratuito.')
+          : pair('Saldo por venta', Q(money(val('price')))) +
+            hint('La comisión del 30 % se descuenta solo al retirar.') +
+            (!c.periods.length ? hint('Las ventas están en pausa. Se guardará como borrador.') : '')
       } catch {
         $('#split').textContent = 'Revisa el precio'
       }
@@ -1482,10 +1511,10 @@
       select(
         'mode',
         'Modalidad',
-        Object.fromEntries(['free', ...c.periods].map((m) => [m, label(m)])),
+        Object.fromEntries(['free', ...periods].map((m) => [m, label(m)])),
         d.price ? d.mode : 'free',
       ) +
-        (c.periods.length ? input('price', 'Precio de venta en Q', (d.price / 100).toFixed(2), 'inputmode="decimal"') : '') +
+        (periods.length ? input('price', 'Precio de venta en Q', (d.price / 100).toFixed(2), 'inputmode="decimal"') : '') +
         input('days', 'Días de acceso', d.days || '', 'inputmode="numeric"') +
         '<section class="card" id="split"></section>' +
         hint(c.terms) +
@@ -1504,10 +1533,14 @@
     ]
   }
   function preview(c) {
-    const d = draft.data,
-      fee = Math.floor((30 * d.price + 50) / 100)
+    const d = draft.data
+    const blocked = d.price > 0 && (!c.periods.includes(d.mode) || !c.verified)
+    const finish = () => {
+      draft = null
+      stack = stack.slice(0, d.kind === 'grupo' ? -2 : -3)
+    }
     return [
-      'Vista del alumno',
+      d.kind === 'grupo' ? 'Vista del grupo' : 'Vista del alumno',
       card(title(d.title) + hint(d.result) + hint(d.sample), 'hero') +
         d.lessons
           .map((l) =>
@@ -1521,16 +1554,19 @@
           )
           .join('') +
         d.items.map((id) => hint(c.drafts.find((x) => x.id === id)?.data.title)).join('') +
-        pair(expiry(d), Q(d.price)) +
-        pair('Comisión', Q(fee)) +
-        pair('Tu parte', Q(d.price - fee)) +
-        hint(c.terms) +
-        primary('Publicar', async () => {
-          const r = await api('publish', draft)
-          draft = null
-          stack = stack.slice(0, -3)
-          await go(detail, r.id)
-        }),
+        pair(expiry(d), d.price ? Q(d.price) : 'Gratis') +
+        (d.price ? pair('Saldo por venta', Q(d.price)) +
+          hint('Solo se cobra el 30 % del monto que retires.') + hint(c.terms) : '') +
+        (blocked
+          ? hint(!c.periods.includes(d.mode)
+              ? 'Borrador guardado. Las ventas de esta modalidad están en pausa.'
+              : 'Borrador guardado. Verifica tu identidad y cuenta bancaria antes de vender.') +
+            primary('Volver al panel', () => { finish(); return render() })
+          : primary('Publicar', async () => {
+              const r = await api('publish', draft)
+              finish()
+              await go(detail, r.id)
+            })),
     ]
   }
   async function authorize(op, p, done) {
@@ -1540,6 +1576,7 @@
       'Segunda verificación',
       hint('Confirma los datos por tu canal de seguridad. El código vence en tres minutos.') +
         (p.amount ? title(Q(p.amount)) : '') +
+        (op === 'payout' ? breakdown(p.amount) : '') +
         input('code', 'Código de verificación', '', 'autocomplete="one-time-code"') +
         primary('Confirmar operación', async () => {
           const result = await api(op, { ...p, challenge: id, code: val('code'), key })
@@ -1604,6 +1641,10 @@
         .join('') || hint('Sin verificaciones pendientes'),
     ]
   }
+  function breakdown(amount, fee = Math.floor((30 * amount + 50) / 100), settled = false) {
+    return pair('Comisión por retiro (30 %)', Q(fee)) +
+      pair(settled ? 'Transferido al banco' : 'A transferir al banco', Q(amount - fee))
+  }
   async function wallet() {
     const w = await api('wallet'),
       s = w.sums,
@@ -1614,13 +1655,14 @@
         '<strong>Disponible para retiro</strong><div class="value">' +
           Q(Math.max(0, amt)) +
           '</div>' +
-          hint('Mínimo por retiro Q600.00'),
+          hint('Retiro mínimo de Q600.00 antes de la comisión del 30 %.'),
         'hero',
       ) +
         card(
           pair('Por liberar', Q(s.pending)) +
             pair('Reservado', Q(s.reserved)) +
-            pair('Pagado', Q(s.paid)) +
+            pair('Transferido al banco', Q(s.paid)) +
+            pair('Comisiones por retiro', Q(s.commission)) +
             pair('En disputa', Q(s.dispute)) +
             pair('En revisión', Q(Math.abs(s.recovery || 0))) +
             link('Ver movimientos', () => go(statement, w.rows)),
@@ -1644,6 +1686,9 @@
           .map((x) =>
             card(
               pair(label(x.state), Q(x.amount)) +
+                (['returned', 'notSent', 'rejected'].includes(x.state)
+                  ? hint('Reserva liberada sin comisión.')
+                  : breakdown(x.amount, x.fee, x.state === 'paid')) +
                 hint(date(x.created)) +
                 hint('Folio · ' + x.id) +
                 hint(x.bank + ' · termina en ' + x.last4) +
@@ -1663,7 +1708,7 @@
         rows
           .map(
             (x) =>
-              `<section class="card" data-date="${new Date(x.at).toLocaleDateString('sv-SE', { timeZone: 'America/Guatemala' })}">${pair(esc(label(x.kind)), Q(x.amount))}${hint(x.title || 'Cuenta del creador')}${hint(date(x.at) + ' · ' + x.ref.slice(0, 8)) + (x.price ? hint('Cobro ' + Q(x.price) + ' · Comisión ' + Q(Math.floor((30 * x.price + 50) / 100)) + ' · Creador ' + Q(x.price - Math.floor((30 * x.price + 50) / 100))) + hint(x.refunded ? 'Ajustes · ' + Q(x.refunded) : x.disputed ? 'En disputa' : x.released ? 'Saldo liberado' : 'Por liberar') : '')}${hint(label(x.src) + ' → ' + label(x.dst))}</section>`,
+              `<section class="card" data-date="${new Date(x.at).toLocaleDateString('sv-SE', { timeZone: 'America/Guatemala' })}">${pair(esc(label(x.kind)), Q(x.amount))}${hint(x.title || 'Cuenta del creador')}${hint(date(x.at) + ' · ' + x.ref.slice(0, 8)) + (x.price ? hint('Precio de venta ' + Q(x.price)) + hint(x.refunded ? 'Ajustes · ' + Q(x.refunded) : x.disputed ? 'En disputa' : x.released ? 'Saldo liberado' : 'Por liberar') : '')}${hint(label(x.src) + ' → ' + label(x.dst))}</section>`,
           )
           .join(''),
       () => {
@@ -1686,6 +1731,7 @@
       'Revisar retiro',
       card('<strong>Vas a retirar</strong><div class="value">' + Q(amount) + '</div>', 'hero') +
         card('<strong>' + esc(bank.bank) + '</strong>' + hint(bank.kind + ' · termina en ' + bank.last4)) +
+        breakdown(amount) +
         pair('Disponible después del retiro', Q(amt - amount)) +
         hint(
           'TaskFlow revisará tu solicitud y hará la transferencia manualmente. Si se corta la conexión, consulta tus solicitudes antes de repetirla.',
@@ -1820,7 +1866,7 @@
         id: x.id,
         expected: x.state,
         state,
-        amount: x.amount,
+        amount: ['assigned', 'rejected'].includes(state) ? x.amount : x.net,
         bank: x.bank_id,
         reason: val('reason'),
         proof: val('proof'),
@@ -1842,6 +1888,9 @@
       'Desembolso manual',
       card(
         pair(label(x.state), Q(x.amount)) +
+          (['returned', 'notSent', 'rejected'].includes(x.state)
+            ? hint('Reserva liberada sin comisión.')
+            : breakdown(x.amount, x.fee, x.state === 'paid')) +
           hint(x.id) +
           hint(x.bank + ' · ' + x.last4) +
           hint(x.operator || 'Sin asignar'),
@@ -1859,7 +1908,7 @@
         ) +
         input('reference', 'Referencia bancaria') +
         input('date', 'Fecha y hora GT', '', 'type="datetime-local"') +
-        amountBox('amount', 'Importe transferido Q') +
+        amountBox('amount', 'Importe neto transferido Q') +
         (x.state === 'sending' || x.state === 'uncertain'
           ? filebox('receipt', 'Comprobante bancario privado · hasta 4 MB', 'image/png,image/jpeg')
           : '') +
@@ -1927,6 +1976,10 @@
         await go(detail, match[1], match[2])
       }
     } catch {
+      if (epoch === session && !home.routines) {
+        home = { unavailable: true }
+        mount()
+      }
     } finally {
       if (epoch === session) loading = false
     }
