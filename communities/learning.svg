@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 250 250" fill="none">
+  <defs>
+    <radialGradient id="glow"><stop stop-color="#893aff" stop-opacity=".93"/><stop offset=".65" stop-color="#6434ed" stop-opacity=".34"/><stop offset="1" stop-color="#4522cd" stop-opacity="0"/></radialGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#ccfeff"/><stop offset=".18" stop-color="#57adff"/><stop offset=".62" stop-color="#5340ce"/><stop offset="1" stop-color="#1e145e"/>
+    </linearGradient>
+    <linearGradient id="edge"><stop stop-color="#58efff"/><stop offset=".5" stop-color="#91ffff"/><stop offset=".85" stop-color="#a774ff"/><stop offset="1" stop-color="#efc7ff"/></linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2=".6" y2="1">
+      <stop stop-color="#fff2a0"/><stop offset=".5" stop-color="#ffca59"/><stop offset="1" stop-color="#d77913"/>
+    </linearGradient>
+    <filter id="blur" x="-40%" y="-40%" width="180%" height="180%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="light" x="-60%" y="-60%" width="220%" height="220%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="2"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <g id="book" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M42 104Q88 98 129 121Q172 98 217 104V189Q171 182 137 203H119Q82 182 42 189Z" fill="#10104c" stroke="url(#edge)" stroke-width="4"/>
+      <path d="M50 97Q97 94 129 120Q168 93 209 97V181Q169 176 129 196Q91 175 50 181Z" fill="#19237d" stroke="#747afe" stroke-width="2"/>
+      <path d="M56 85Q95 85 129 117Q168 86 202 85V171Q165 172 129 193Q90 171 56 171Z" fill="url(#page)" stroke="url(#edge)" stroke-width="3"/>
+      <path d="M128 118V190M69 115Q92 117 112 133M69 132Q92 134 112 149M69 149Q86 150 100 159M145 150Q164 137 189 132M145 165Q166 153 187 150" stroke="#b7f9ff" stroke-width="3.2"/>
+      <path d="m137 122 6-27 44-45 22 21-45 45Z" fill="url(#gold)" stroke="#fff2b4" stroke-width="3"/>
+      <path d="m137 122 6-27 21 21Z" fill="#fff3cc"/><path d="m137 122 2-10 8 8Z" fill="#852d22"/>
+      <path d="m150 95 36-36m-27 44 37-37" stroke="#fff7bc" stroke-width="3"/>
+      <path d="m187 50 8-8q6-6 12 0l9 9q7 7 0 13l-7 7Z" fill="#f47295" stroke="#ffe2b8" stroke-width="3"/>
+    </g>
+    <path id="star" d="M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10" fill="currentColor"/>
+  </defs>
+  <circle cx="130" cy="125" r="121" fill="url(#glow)"/>
+  <g stroke="url(#edge)">
+    <circle cx="129" cy="125" r="97" stroke-dasharray="1 6" opacity=".6"/>
+    <ellipse cx="129" cy="121" rx="98" ry="62" transform="rotate(-28 129 121)" opacity=".6"/>
+    <path d="M42 147A90 90 0 0 1 168 44" opacity=".74" stroke-width="1.5"/>
+    <ellipse cx="128" cy="194" rx="90" ry="20" opacity=".6"/>
+  </g>
+  <use xlink:href="#book" filter="url(#blur)"/>
+  <use xlink:href="#book"/>
+  <g filter="url(#light)">
+    <use xlink:href="#star" x="94" y="61" color="#ffe49f"/>
+    <use xlink:href="#star" x="134" y="78" color="#d2faff"/>
+    <use xlink:href="#star" x="35" y="149" color="#97fbff"/>
+    <use xlink:href="#star" x="192" y="181" color="#ffebbd"/>
+    <path d="m51 66 4 4-4 4-4-4Zm75-30 4 4-4 4-4-4Zm95 49 4 4-4 4-4-4Z" fill="#9df6ff"/>
+  </g>
+</svg>

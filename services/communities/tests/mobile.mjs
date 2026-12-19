@@ -121,8 +121,43 @@ try {
   assert.equal((await act(actor, 'purchases')).length, 0)
   const checkFit = async () =>
     assert.ok(await p.locator('tf-community-view dialog').evaluate((el) => el.scrollWidth <= el.clientWidth + 1))
+  const checkNavigation = async () => {
+    const large = await p.addStyleTag({ content: 'html{font-size:21px!important}' })
+    for (const width of [320, 360, 390, 430, 1024]) {
+      await p.setViewportSize({ width, height: 844 })
+      await checkFit()
+      const broken = await p.locator('tf-community-view .tabs button span').evaluateAll((tabs) =>
+        tabs.filter((tab) => tab.offsetHeight > parseFloat(getComputedStyle(tab).lineHeight) + 1)
+          .map((tab) => tab.textContent),
+      )
+      assert.deepEqual(broken, [], 'Pestañas partidas a ' + width + ' px')
+    }
+    await large.evaluate((el) => el.remove())
+    await p.setViewportSize({ width: 390, height: 844 })
+  }
   await click('Comunidades')
+  await wait('Tu comunidad')
+  await shot('00-comunidades')
+  await checkNavigation()
+  await click('Invitaciones')
+  await wait('Sin invitaciones pendientes')
   await click('Explorar')
+  await wait('Catálogo')
+  assert.equal(await p.locator('tf-community-view #filters').isVisible(), false)
+  await click('Filtros')
+  const duration = p.locator('tf-community-view [name=duration]')
+  await duration.fill('1')
+  await wait('Sin coincidencias')
+  await duration.fill('')
+  const search = p.locator('tf-community-view [name=search]')
+  await search.fill('Estudio')
+  await Promise.all([
+    p.waitForRequest((r) => r.url().endsWith('/taskflow-communities') &&
+      r.method() === 'POST' && r.postDataJSON().input?.query === 'Estudio'),
+    search.press('Enter'),
+  ])
+  await p.locator('tf-community-view main:not([aria-busy])').waitFor()
+  await search.fill('')
   await click(/Estudio con enfoque/)
   await wait('Detalle del curso')
   await shot('01-ficha')
@@ -222,9 +257,24 @@ try {
   await click('Cerrar')
   await click('Comunidades')
   await click('Crear grupo')
+  const privacy = p.getByRole('switch', { name: 'Grupo privado' })
+  await privacy.click()
+  await wait('Solo por invitación o solicitud aprobada.')
+  await privacy.click()
+  await wait('Cualquier persona puede unirse.')
   await p.locator('tf-community-view [name=title]').fill('Mi comunidad gratis')
   await click('Crear grupo')
   await wait('Mi comunidad gratis')
+  await checkNavigation()
+  await click('Añadir evento o reto')
+  await wait('Crear actividad')
+  await click('Volver')
+  await click('Abrir chat')
+  await wait('Sin mensajes')
+  await click('Hoy')
+  await click('Administrar grupo')
+  await wait('Miembros')
+  console.log('PASS navegación adaptativa, privacidad, filtros, chat y acciones de grupo')
   await click('Cerrar')
   await sql`update tf_gt.people set premium_source=null,premium_until=null where uid='aula'`
   await switchTo('aula')

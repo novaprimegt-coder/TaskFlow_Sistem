@@ -1,10 +1,15 @@
 # Comunidades y rutinas de TaskFlow en Guatemala
 
-Versión 12.30 de Comunidades GT. Se mantienen las cuentas existentes. Los controles de publicación y dinero empiezan desactivados.
+Interfaz 12.31 de Comunidades GT. Se mantienen las cuentas existentes. Los controles de publicación y dinero empiezan desactivados.
 
 ## Operación
 
-En Guatemala, abre «Comunidades» desde Inicio o Perfil con tu cuenta normal. En «Mis grupos», toca «Crear grupo», escribe el nombre y confirma. Puedes añadir reglas y marcarlo privado. En «Explorar», elige el grupo y toca «Unirme». Para un grupo privado, abre su invitación o solicita acceso desde su ficha. Crear un grupo y unirse son acciones gratuitas y sin vencimiento.
+En Guatemala, abre «Comunidades» desde Inicio o Perfil con tu cuenta normal. Crear grupos y unirse es gratis y el acceso no vence.
+
+- En «Mis grupos», abre uno de tus grupos o toca «Crear grupo». Escribe el nombre, añade reglas si lo deseas, elige si será privado y confirma.
+- En «Explorar», busca por título, creador o tema. Usa «Filtros» para limitar días o precio y pulsa «Buscar». Elige un grupo y toca «Unirme». Si es privado, puedes solicitar acceso desde su ficha.
+- En «Invitaciones», abre una invitación o una solicitud aceptada para unirte al grupo.
+- Dentro del grupo, «Hoy» reúne la actividad y los accesos al chat. Si administras el grupo, allí encontrarás «Añadir evento o reto» y «Administrar grupo».
 
 En «Comunidades», abre «Panel de creador» y toca «Crear contenido». Elige «Curso». La publicación es gratuita. Si las ventas están en pausa, puedes publicar contenido gratuito o guardar con precio un curso en borrador.
 

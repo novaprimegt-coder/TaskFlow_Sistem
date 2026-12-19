@@ -72,6 +72,21 @@
     list: 'm2 7 2 2 4-5M11 7h11M2 17l2 2 4-5m3 3h11',
     layers: 'M12 3 2 8l10 5 10-5Z M2 12l10 5 10-5M2 16l10 5 10-5',
     people: 'M14 21v-3a6 6 0 0 0-12 0v3M12 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0m3-4q7 4 0 8m1 3q6 0 6 7',
+    compass: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0Zm-5.6-4.4-2.8 6-6 2.8 2.8-6 6-2.8Z',
+    mail: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2Zm-1 2 8 6q1 1 2 0l8-6',
+    create: 'M14 5H5q-2 0-2 2v12q0 2 2 2h12q2 0 2-2v-8m-9 3 1-4 8-8 3 3-8 8-4 1ZM17 4l3 3',
+    wallet: 'M20 8H5a2.5 2.5 0 0 1 0-5h13v5M2.5 6v12A2 2 0 0 0 5 21h15V8m1 5h-5a2 2 0 0 0 0 4h5v-4Z',
+    receipt: 'M5 21V3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2ZM9 10h6m-6 4h4',
+    chat: 'M6 18H5a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h14a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-8l-5 4v-4ZM7 9h10M7 13h6',
+    lock: 'M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM7 10V8a5 5 0 0 1 10 0v2m-5 5v2',
+    calendar: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2-3v6m10-6v6M3 11h18M7 15h2m4 0h3m-9 3h2',
+    search: 'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2 6 6 6',
+    filters: 'M2 6h4m4 0h12M2 17h12m4 0h4M10 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm8 11a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
+    help: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 5 2.2c-1.3 1-2 1-2 2.8m0 3h.01',
+    bell: 'M4 17h16l-2-4V9a6 6 0 1 0-12 0v4l-2 4Zm6 3q2 3 4 0M12 2v1',
+    save: 'M6 3h12v18l-6-4-6 4V3Z',
+    send: 'm2 3 20 9-20 9 4-9-4-9Zm4 9h16',
+    play: 'm7 4 12 8-12 8V4Z',
     right: 'm9 6 6 6-6 6',
     back: 'm10 5-7 7 7 7M3 12h18',
     tick: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0m-14 0 3 3 6-7',
@@ -82,6 +97,14 @@
   }
   const icon = (k) =>
     `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${symbols[k]}"/></svg>`
+  const emblem = (sym) => `<span class="emblem" data-symbol="${sym}" aria-hidden="true">${icon(sym)}</span>`
+  const section = (name, count) =>
+    `<h2 class="section">${esc(name)}${count == null ? '' : '<span>' + count + '</span>'}</h2>`
+  const banner = (type, body) => card(`<div class="copy">${body}</div>`, 'hero art ' + type)
+  const kindIcon = (kind) =>
+    ({ grupo: 'people', curso: 'book', rutina: 'list', colección: 'layers' })[kind] || 'book'
+  const empty = (sym, heading, copy, action = '') =>
+    card(emblem(sym) + '<h3>' + esc(heading) + '</h3>' + hint(copy) + action, 'empty')
   const pair = (a, b) => `<div class="pair"><span>${a}</span><strong>${b}</strong></div>`
   const card = (s, cls = 'card') => `<section class="${cls}">${s}</section>`
   const title = (t) => `<h2>${esc(t)}</h2>`
@@ -96,12 +119,13 @@
     `<label>${esc(text)}<select name="${name}">${Object.entries(values)
       .map(([k, v]) => `<option value="${esc(k)}" ${value === k ? 'selected' : ''}>${esc(v)}</option>`)
       .join('')}</select></label>`
-  const stylesheet = `<link rel="stylesheet" href="${new URL('styles.css?v=1', base)}">`
+  const stylesheet = `<link rel="stylesheet" href="${new URL('styles.css?v=2', base)}">`
+  const brand = `<span class="brand" aria-hidden="true"><svg viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path fill="#090926" d="M12 1 22 7v12l-10 6L2 19V7Z"/><path d="M7 9h10M7 13h7M7 17h10"/></svg><b>TaskFlow</b></span>`
   const host = document.createElement('tf-community-view')
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML =
     stylesheet +
-    `<dialog aria-labelledby="heading"><header><div><button aria-label="Volver" id="back">${icon('back')}</button><h1 tabindex="-1" id="heading"></h1><button aria-label="Cerrar" id="close">${icon('close')}</button></div></header><main></main><aside role="status" id="note"></aside></dialog>`
+    `<dialog aria-labelledby="heading"><header><div><button aria-label="Volver" id="back">${icon('back')}</button><div class="heading">${brand}<h1 tabindex="-1" id="heading"></h1></div><button aria-label="Cerrar" id="close">${icon('close')}</button></div></header><main></main><aside role="status" id="note"></aside></dialog>`
   const $ = (sel) => root.querySelector(sel),
     all = (sel) => Array.from(root.querySelectorAll(sel)),
     val = (n) => $('[name="' + n + '"]')?.value || '',
@@ -134,13 +158,26 @@
   }
   const primary = (t, f) => button(esc(t), f, 'primary')
   const link = (t, f) => button(esc(t), f, 'link')
-  const row = (text, fn, sub = '', sym = 'book') =>
-    button(
-      icon(sym) + `<span class="grow">${esc(text)}${sub ? '<br>' + hint(sub) : ''}</span>` + icon('right'),
-      fn,
+  function action(t, sym, fn, cls = 'primary') {
+    return button(icon(sym) + '<span>' + esc(t) + '</span>', fn, cls)
+  }
+  function row(text, fn, sub = '', sym = 'book', attr = '') {
+    return button(
+      emblem(sym) + `<span class="grow"><strong>${esc(text)}</strong>${sub ? hint(sub) : ''}</span>` + icon('right'),
+      fn, 'item', attr,
     )
-  const tabs = (names, i, fn) =>
-    `<nav class="tabs">${names.map((x, j) => button(esc(x), () => fn(j), '', `aria-pressed="${i === j}"`)).join('')}</nav>`
+  }
+  const shortcut = (text, sub, sym, fn) =>
+    row(text, fn, sub, sym, `aria-label="${esc(text)}"`)
+  function tabs(names, i, fn, icons = [], badge = 0) {
+    return '<nav class="tabs">' + names.map((x, j) => button(
+      (icons[j] ? icon(icons[j]) : '') + '<span>' + esc(x) + '</span>' +
+        (badge && j === 2 ? `<b class="counter" aria-hidden="true">${badge > 99 ? '99+' : badge}</b>` : ''),
+      () => fn(j), '', `aria-pressed="${i === j}"`,
+    )).join('') + '</nav>'
+  }
+  const searchBox = (text, value) =>
+    `<label class="search">${icon('search')}<input name="search" type="search" enterkeyhint="search" placeholder="${esc(text)}" aria-label="${esc(text)}" value="${esc(value)}"></label>`
   async function perform(e) {
     const b = e.target.closest?.('button[data-action]')
     if (!b || b.disabled) return
@@ -212,7 +249,8 @@
     if (!entry) return close()
     const currentPage = ++page
     if (!dialog.open) {
-      lastFocus = document.activeElement
+      lastFocus = document.activeElement?.shadowRoot?.activeElement || document.activeElement
+      $('#heading').textContent = ''
       oldOverflow = document.documentElement.style.overflow
       document.documentElement.style.overflow = 'hidden'
       dialog.showModal()
@@ -325,23 +363,20 @@
     if (!document.body) return
     if (!host.isConnected) document.body.append(host)
     const allowed = uid && (home.enabled || home.history || home.routines?.length)
-    const quick = (to, t, sym, tag = '') =>
-      `<button data-to="${to}">${icon(sym)}<span class="grow">${t}</span>${tag || icon('right')}</button>`
+    const quick = (to, t, sym, sub = '') =>
+      `<button class="item" data-to="${to}" aria-label="${t}">${emblem(sym)}<span class="grow"><strong>${t}</strong>${sub ? hint(sub) : ''}</span>${icon('right')}</button>`
     const active = home.routines?.filter((x) => x.day && !x.paused) || [],
       r = active[0]
     let tile = r
-      ? `<button data-to="practice" data-item="${r.item}" class="hero"><span class="row kicker">${icon('book')} Rutina de hoy</span><strong>${esc(r.title)}</strong>${pair(hint('Día ' + r.day + ' de ' + r.total), '<span class="aqua">Continuar →</span>')}</button>`
+      ? `<button data-to="practice" data-item="${r.item}" class="hero resume"><span class="kicker">${icon('play')} Rutina de hoy</span><strong>${esc(r.title)}</strong>${pair(hint('Día ' + r.day + ' de ' + r.total), '<span class="aqua">Continuar ' + icon('right') + '</span>')}${r.activities ? '<progress aria-label="Avance de la rutina" max="' + r.activities + '" value="' + r.completed + '"></progress>' : ''}</button>`
       : ''
-    tile += quick(
-      'library',
-      'Mis rutinas',
-      'layers',
-      `<span class="aqua">${active.length} ${active.length === 1 ? 'activa' : 'activas'}</span>`,
-    )
     const communityLink = quick('communities', 'Comunidades', 'people')
     const retry = uid && !allowed && (home.unavailable || (home.enabled === false && home.gt == null))
-    if (home.enabled) tile += communityLink
-    tile += quick('more', 'Mi cuenta y compras', 'list')
+    tile += '<div class="hubs">' +
+      (home.enabled ? quick('communities', 'Comunidades', 'people', 'Grupos y cursos') : '') +
+      quick('library', 'Mis rutinas', 'layers',
+        !active.length ? 'Ver biblioteca' : active.length + (active.length === 1 ? ' activa' : ' activas')) +
+      '</div>' + quick('more', 'Mi cuenta y compras', 'wallet')
     shelf(
       'tfGtHome',
       document.getElementById('v32MandatoryMissions') || document.querySelector('.wrap')?.lastElementChild,
@@ -351,9 +386,9 @@
       'tfGtProfile',
       document.getElementById('tfProfileUserBox'),
       allowed
-        ? (home.enabled ? communityLink + quick('creator', 'Panel de creador', 'layers') : '') +
-            quick('purchases', 'Mis compras', 'list') +
-            quick('wallet', 'Mis ganancias', 'book')
+        ? (home.enabled ? communityLink + quick('creator', 'Panel de creador', 'create') : '') +
+            quick('purchases', 'Mis compras', 'receipt') +
+            quick('wallet', 'Mis ganancias', 'wallet')
         : retry ? communityLink : '',
       true,
     )
@@ -363,7 +398,7 @@
         'tfGtHabits',
         document.getElementById('windowContent')?.firstElementChild,
         allowed && home.habits.length
-          ? '<h3>Mis rutinas</h3>' +
+          ? section('Mis rutinas') +
               home.habits
                 .map(
                   (x) =>
@@ -447,16 +482,17 @@
       .join('')
     return [
       'Mis rutinas',
-      tabs(['Recientes', 'Biblioteca', 'Guardados'], tab, (i) => replace(library, i)) +
-        input('search', 'Buscar', filter.library) +
-        entries +
-        (entries ? '' : fallback('Aún no hay elementos aquí.')) +
-        link('Explorar', () => go(communities, 1)),
+      tabs(['Recientes', 'Biblioteca', 'Guardados'], tab, (i) => replace(library, i), ['clock','layers','save']) +
+        (entries ? searchBox('Buscar en mis rutinas', filter.library) + entries :
+          empty(tab === 2 ? 'save' : 'layers', ['Aún no tienes rutinas', 'Tu biblioteca está vacía', 'Sin elementos guardados'][tab],
+            tab === 2 ? 'Guarda una ficha para volver a ella cuando quieras.' : 'Explora el catálogo y elige una rutina para empezar.')) +
+        (home.enabled ? action('Explorar', 'compass', () => go(communities, 1)) : ''),
       () => search('library'),
     ]
   }
   function search(k) {
     const q = $('[name="search"]')
+    if (!q) return
     q.oninput = () => {
       filter[k] = q.value
       all('[data-search]').forEach((x) => (x.hidden = !x.dataset.search.includes(q.value.trim().toLowerCase())))
@@ -472,11 +508,14 @@
   function more() {
     return [
       'Mi cuenta',
-      row('Mis compras', () => go(purchases)) +
-        row('Notificaciones', () => go(notices), '', 'list') +
-        (home.enabled ? row('Panel de creador', () => go(creator), '', 'layers') : '') +
-        row('Mis ganancias', () => go(wallet)) +
-        row('Ayuda y reportes', () => go(support)) +
+      section('Actividad') +
+        row('Mis compras', () => go(purchases), '', 'receipt') +
+        row('Notificaciones', () => go(notices), '', 'bell') +
+        section('Creación y ganancias') +
+        (home.enabled ? row('Panel de creador', () => go(creator), '', 'create') : '') +
+        row('Mis ganancias', () => go(wallet), '', 'wallet') +
+        section('Ayuda') +
+        row('Ayuda y reportes', () => go(support), '', 'help') +
         (home.staff.includes('finance') ? row('Operaciones', () => go(operations)) : '') +
         (home.staff.includes('identity') ? row('Verificación de creadores', () => go(identities)) : '') +
         (home.staff.includes('support') ? row('Revisar reportes', () => go(support, true)) : ''),
@@ -604,18 +643,17 @@
               }),
             'hero',
           )) +
-        pair(
+        card(pair(
           '<h3>Día ' + day + ' de ' + days.at(-1) + '</h3>',
           '<span class="aqua">' + count + ' de ' + today.length + ' actividades</span>',
-        ) +
-        `<progress aria-label="Avance de hoy" max="${today.length}" value="${count}"></progress>` +
+        ) + `<progress aria-label="Avance de hoy" max="${today.length}" value="${count}"></progress>`, 'hero resume') +
         today
           .map((l) =>
             button(
               icon(done(l) ? 'tick' : 'circle') +
                 `<span class="grow">${esc(l.name)}</span>${hint(done(l) ? 'Listo' : l.minutes + ' min')}`,
               () => sync(l, { done: !done(l) }),
-              '',
+              'task' + (l.id === active.id ? ' current' : ''),
               `aria-pressed="${!!done(l)}"`,
             ),
           )
@@ -747,12 +785,14 @@
               )
     return [
       'Detalle ' + (['colección', 'rutina'].includes(d.kind) ? 'de la ' : 'del ') + d.kind,
-      `<div class="kicker">${esc(d.topic)}</div>${title(d.title)}<span>${esc(d.seller)}</span>` +
+      banner(d.kind === 'grupo' ? 'circle' : 'learning',
+        `<div class="kicker">${esc(d.topic)}</div>${title(d.title)}${hint(d.seller)}`) +
         (d.bio ? hint(d.bio) : '') +
         (x.cover ? button('Ver portada', (b) => media(b, x.cover)) : '') +
-        (x.result ? `<p>${esc(x.result)}</p>` : '') +
+        (x.result && x.result !== d.title ? `<p>${esc(x.result)}</p>` : '') +
+        (d.kind === 'grupo' && (!d.private || owned) && x.rules ? card('<h3>Reglas</h3><p>' + esc(x.rules) + '</p>') : '') +
         (x.duration
-          ? `<strong>${x.duration} ${x.duration === 1 ? 'día' : 'días'} de práctica</strong><div class="row">${icon('clock')}${x.minutes} ${x.minutes === 1 ? 'minuto' : 'minutos'} el primer día</div>`
+          ? `<div class="metrics"><div>${icon('calendar')}<strong>${x.duration} ${x.duration === 1 ? 'día' : 'días'} de práctica</strong></div><div>${icon('clock')}<strong>${x.minutes} ${x.minutes === 1 ? 'minuto' : 'minutos'} el primer día</strong></div></div>`
           : '') +
         (x.items.length
           ? card(
@@ -773,10 +813,9 @@
             )
           : '') +
         (x.sample ? `<details><summary>Ver una clase de muestra</summary><p>${esc(x.sample)}</p></details>` : '') +
-        (d.mode ? pair(esc(label(d.mode)), expiry(d)) : '') +
-        (d.price ? hint(d.terms + ' · ' + d.support) : '') +
-        btn +
-        link('Guardar en colección', () => bookmark(id)) +
+        card((d.mode ? pair(esc(label(d.mode)), expiry(d)) : '') +
+          (d.price ? hint(d.terms + ' · ' + d.support) : '') + btn) +
+        action('Guardar en colección', 'save', () => bookmark(id), 'secondary') +
         link('Reportar ficha', () => go(report, 'product', id)),
     ]
   }
@@ -933,30 +972,36 @@
         ]
     }
     const data = tab === 1 ? null : await api('groups')
-    let html = tabs(['Mis grupos', 'Explorar', 'Invitaciones'], tab, (i) => replace(communities, i)),
+    const approved = data?.groups.filter(x => x.status === 'approved') || []
+    if (data) filter.pendingInvites = data.invites.length + approved.length
+    let html = tabs(['Mis grupos', 'Explorar', 'Invitaciones'], tab, (i) => replace(communities, i),
+      ['people', 'compass', 'mail'], filter.pendingInvites),
       init
     if (tab === 0) {
-      html += card(
-        title('Tu comunidad') +
-          hint('Crear un grupo y unirte a otros es gratis.') +
-          primary('Crear grupo', () => go(newGroup)),
-        'hero',
-      )
-      html += data.groups
-        .filter((x) => x.status !== 'approved')
-        .map((x) =>
-          row(
-            x.title,
-            async () => {
-              if (x.status === 'left') await api('rejoin', { id: x.id })
-              await go(group, x.id)
-            },
-            x.status === 'left' ? 'Volver a entrar' : x.official ? '✓ Oficial · Novedades y retos' : label(x.role),
-            'people',
-          ),
-        )
-        .join('')
-      html += row('Panel de creador', () => go(creator), '', 'layers')
+      const mine = data.groups.filter(x => x.status !== 'approved')
+      const create = () => go(newGroup)
+      if (mine.length) {
+        html += '<div class="pair">' + section('Tus grupos', mine.length) +
+          action('Crear grupo', 'plus', create, 'primary inline') + '</div>'
+        html += mine.map(x => row(
+          x.title,
+          async () => {
+            if (x.status === 'left') await api('rejoin', { id: x.id })
+            await go(group, x.id)
+          },
+          x.status === 'left' ? 'Volver a entrar' : x.official ? 'Oficial · Novedades y retos' : label(x.role),
+          'people',
+        )).join('')
+      } else {
+        html += banner('circle',
+          title('Tu comunidad') +
+          '<p>Comparte retos y rutinas. Crear un grupo o unirte es gratis.</p>' +
+          action('Crear grupo', 'plus', create, 'primary inline'))
+      }
+      html += section('Accesos rápidos') +
+        shortcut('Explorar catálogo', 'Grupos, cursos y rutinas', 'compass', () => replace(communities, 1)) +
+        shortcut('Mis rutinas', 'Biblioteca y progreso', 'layers', () => go(library)) +
+        shortcut('Panel de creador', 'Crea y publica contenido', 'create', () => go(creator))
     } else if (tab === 1) {
       const rows = await api('catalog', {
         page: offset,
@@ -964,17 +1009,28 @@
         duration: filter.duration,
         budget: filter.price ? money(filter.price) : null,
       })
+      const filtered = filter.duration || filter.price
       html +=
-        input('search', 'Título, creador o tema', filter.explore) +
-        `<div class="row">${input('duration', 'Máx. días', filter.duration, 'inputmode="numeric"')}${input('price', 'Máx. Q', filter.price, 'inputmode="decimal"')}</div>` +
-        button('Buscar en todo el catálogo', () => replace(communities, 1, 0)) +
-        rows
-          .map(
-            (d, i) =>
-              `<div data-offer="${i}">${row(d.title, () => go(detail, d.id), [d.seller, d.topic, d.owned ? 'Abrir' : d.price ? Q(d.price) : 'Gratis'].join(' · '), d.kind === 'grupo' ? 'people' : 'book')}</div>`,
+        searchBox('Título, creador o tema', filter.explore) +
+        '<div class="tools">' +
+        button(icon('filters') + 'Filtros', b => {
+          const panel = $('#filters')
+          panel.hidden = !panel.hidden
+          b.setAttribute('aria-expanded', String(!panel.hidden))
+        }, 'secondary', `aria-controls="filters" aria-expanded="${!!filtered}"`) +
+        action('Buscar', 'search', () => replace(communities, 1, 0), 'primary') +
+        '</div>' +
+        `<div id="filters" class="tools" ${filtered ? '' : 'hidden'}>${input('duration', 'Máx. días', filter.duration, 'inputmode="numeric"')}${input('price', 'Máx. Q', filter.price, 'inputmode="decimal"')}</div>` +
+        section('Catálogo') +
+        rows.map((d,i) => {
+          const cost = d.owned ? 'Abrir' : d.price ? Q(d.price) : 'Gratis'
+          return button(
+            emblem(kindIcon(d.kind)) +
+            `<span class="grow"><span class="type">${esc(d.kind)} · ${esc(d.topic)}</span><strong>${esc(d.title)}</strong>${hint(d.seller)}</span><span class="price">${cost}</span>`,
+            () => go(detail, d.id), 'item offer', `data-offer="${i}"`,
           )
-          .join('') +
-        hint(rows.length ? '' : 'No hay ofertas para esta búsqueda.') +
+        }).join('') +
+        '<div id="emptyOffers" hidden></div>' +
         (offset ? link('Página anterior', () => replace(communities, 1, offset - 1)) : '') +
         (rows.length === 40 ? link('Ver más', () => replace(communities, 1, offset + 1)) : '')
       init = () => {
@@ -990,36 +1046,65 @@
                 .toLowerCase()
                 .includes(filter.explore.trim().toLowerCase()) ||
               (!!filter.duration && d.summary.duration > +filter.duration) ||
-              (!!filter.price && d.price > Number(filter.price) * 100)
+              (!!filter.price && d.price > Number(filter.price.replace(',', '.')) * 100)
           })
+          const emptyOffers = $('#emptyOffers')
+          emptyOffers.hidden = !!$('[data-offer]:not([hidden])')
+          if (!emptyOffers.hidden) {
+            const hasQuery = filter.explore.trim() || filter.duration || filter.price || offset
+            emptyOffers.innerHTML = hasQuery
+              ? empty('search', 'Sin coincidencias', 'Prueba otro título o ajusta los filtros de la búsqueda.')
+              : empty('compass', 'El catálogo está vacío', 'Aquí verás los grupos, cursos y rutinas que se publiquen.')
+          }
         }
-        all('input').forEach((x) => (x.oninput = apply))
+        all('input').forEach(x => {
+          x.oninput = apply
+          x.onkeydown = e => {
+            if (e.key === 'Enter' && !e.isComposing) {
+              e.preventDefault()
+              $('.tools .primary').click()
+            }
+          }
+        })
         apply()
       }
-    } else
-      html +=
-        data.invites.map((x) => row(x.title, () => go(detail, x.room, x.id), 'Invitación')).join('') +
-        data.groups
-          .filter((x) => x.status === 'approved')
-          .map((x) => row(x.title, () => go(detail, x.id), 'Solicitud aceptada'))
-          .join('') +
-        hint('Las invitaciones abren la ficha del grupo. Unirte es gratis.')
+    } else {
+      const invites = data.invites.map(x => row(x.title, () => go(detail, x.room, x.id), 'Invitación', 'mail')).join('') +
+        approved.map(x => row(x.title, () => go(detail, x.id), 'Solicitud aceptada', 'people')).join('')
+      html += invites
+        ? section('Por revisar', data.invites.length + approved.length) + invites + hint('Abre la ficha para unirte gratis.')
+        : empty('mail', 'Sin invitaciones pendientes', 'Aquí aparecerán las invitaciones y las solicitudes aceptadas.',
+            action('Explorar grupos', 'compass', () => replace(communities, 1), 'secondary inline'))
+    }
     return ['Comunidades', html, init]
   }
   function newGroup() {
     const id = uuid()
     return [
       'Crear grupo',
-      input('title', 'Nombre') +
-        check('private', 'Privado · solo por solicitud o invitación') +
-        area('rules', 'Reglas') +
-        primary('Crear grupo', async () => {
+      banner('circle compact', title('Nuevo grupo') + hint('Crear y participar es gratis.')) +
+        card(
+          input('title', 'Nombre', '', 'maxlength="90" placeholder="Ej. Club de lectura"') +
+          '<label>Reglas <span class="optional">Opcional</span><textarea name="rules" maxlength="1000" placeholder="¿Qué acuerdos deben respetar los miembros?"></textarea></label>' +
+          '<label class="privacy">' + icon('lock') + '<span><strong>Grupo privado</strong>' +
+          '<small id="privacyNote">Cualquier persona puede unirse.</small></span>' +
+          '<input type="checkbox" name="private" role="switch" aria-label="Grupo privado" aria-describedby="privacyNote"></label>',
+        ) +
+        action('Crear grupo', 'plus', async () => {
           await api('publish', {
             id,
             data: { title: val('title'), kind: 'grupo', private: on('private'), rules: val('rules'), price: 0 },
           })
           await replace(group, id)
         }),
+      () => {
+        const toggle = $('[name="private"]')
+        toggle.onchange = () => {
+          $('#privacyNote').textContent = toggle.checked
+            ? 'Solo por invitación o solicitud aprobada.'
+            : 'Cualquier persona puede unirse.'
+        }
+      },
     ]
   }
   async function group(id, tab = 0, before = null) {
@@ -1031,7 +1116,7 @@
     let html = tabs(['Hoy', 'Contenido', 'Chat', 'Más'], tab, (i) => {
       reply = ''
       return replace(group, id, i)
-    })
+    }, ['calendar', 'book', 'chat', 'list'])
     const events = g.events
       .map((e) =>
         card(
@@ -1070,6 +1155,12 @@
       )
       .join('')
     if (tab === 0) {
+      const members = g.members.filter(x => x.status === 'active').length
+      const role = g.official ? 'Grupo oficial' : label(g.role)
+      html += banner('circle compact', '<span class="kicker">' + esc(role) + '</span>' +
+        title(members + (members === 1 ? ' miembro' : ' miembros')) +
+        hint(g.items.length + (g.items.length === 1 ? ' recurso' : ' recursos') +
+          ' · ' + g.events.length + (g.events.length === 1 ? ' evento' : ' eventos')))
       const r = home.routines?.find((x) => x.day && g.items.some((y) => y.id === x.item))
       if (r)
         html += button(
@@ -1080,11 +1171,17 @@
           () => go(practice, r.item),
           'hero',
         )
-      html += events + row('Calendario del grupo', () => replace(group, id, 3), '', 'clock')
+      html += (events ? section('Actividad del grupo') + events : '') +
+        section('Accesos rápidos') +
+        shortcut('Abrir chat', g.locked && !g.mod ? 'Solo lectura' : 'Mensajes del grupo', 'chat', () => replace(group, id, 2))
+      html += g.admin
+        ? shortcut('Añadir evento o reto', 'Programar una actividad', 'calendar', () => go(eventForm, id, g.items)) +
+          shortcut('Administrar grupo', 'Invitaciones, reglas y miembros', 'people', () => replace(group, id, 3))
+        : shortcut('Ver grupo', 'Reglas, eventos y miembros', 'people', () => replace(group, id, 3))
     } else if (tab === 1)
       html +=
         g.items.map((x) => row(x.title, () => openItem(x.id, x.kind), x.kind)).join('') ||
-        hint('Todavía no hay material.')
+        empty('book', 'Sin material por ahora', 'El contenido que se añada al grupo aparecerá aquí.')
     else if (tab === 2) {
       if (g.restricted)
         return [
@@ -1096,13 +1193,14 @@
       const msgs = await api('chat', { id, before })
       const key = uuid()
       html +=
-        button(g.muted ? 'Activar avisos de chat' : 'Silenciar chat', () => run('mute', { muted: !g.muted })) +
-        link('Actualizar mensajes', () => replace(group, id, 2))
+        '<div class="tools">' +
+        action(g.muted ? 'Activar avisos' : 'Silenciar chat', 'bell', () => run('mute', { muted: !g.muted }), 'secondary') +
+        button('Actualizar mensajes', () => replace(group, id, 2), 'secondary') + '</div>'
       if (!g.locked || g.mod)
         html +=
-          area('body', reply ? 'Respuesta' : 'Mensaje') +
+          '<section class="card compose">' + area('body', reply ? 'Respuesta' : 'Mensaje') +
           filebox('attachment', 'Foto o MP3 · hasta 4 MB', 'image/jpeg,image/png,audio/mpeg') +
-          primary('Enviar', async (b) => {
+          action('Enviar', 'send', async (b) => {
             b.textContent = 'Envío pendiente…'
             try {
               const file = await upload('attachment', 'chat', id)
@@ -1113,7 +1211,8 @@
               b.textContent = 'Reintentar envío'
               throw e
             }
-          })
+          }) + '</section>'
+      if (!msgs.length) html += empty('chat', 'Sin mensajes', 'Las conversaciones del grupo aparecerán aquí.')
       html += msgs
         .map((x) =>
           card(
@@ -1158,7 +1257,7 @@
           button('Guardar reglas', () => run('settings', { rules: val('rules'), locked: on('locked') })) +
           '</details>' +
           button('Añadir evento o reto', () => go(eventForm, id, g.items)) +
-          input('handle', 'Invitar por usuario') +
+          '<section class="card">' + input('handle', 'Invitar por usuario') +
           button('Invitar', async () => {
             await api('invite', { id, handle: val('handle') })
             note('Invitación creada')
@@ -1167,9 +1266,9 @@
             const v = await api('invite', { id })
             await navigator.clipboard.writeText(location.origin + location.pathname + '#grupo=' + id + '.' + v.id)
             note('Enlace copiado. Vence en 48 horas.')
-          })
+          }) + '</section>'
       html +=
-        '<h3>Miembros</h3>' +
+        section('Miembros') +
         g.members
           .map(
             (m) =>
@@ -1298,17 +1397,17 @@
     const c = await api('creator')
     return [
       'Panel de creador',
-      card(
-        title(
-          !c.periods.length ? 'Publica contenido gratuito' : c.verified ? 'Ventas habilitadas' : 'Crea tu primer borrador',
-        ) +
-          hint('Crear y publicar es gratis. Recibes el precio completo de cada venta en tu saldo. La comisión del 30 % se aplica únicamente al retirar.') +
-          (!c.periods.length
-            ? hint('Las ventas están en pausa. Puedes preparar cursos con precio y guardarlos como borradores.')
-            : !c.verified ? hint('Verifica tu identidad y cuenta bancaria para vender. No necesitas Premium.') : '') +
-          (home.bankEnabled === false ? '' : link('Identidad y banco', () => go(bankForm))),
-        'hero',
-      ) +
+      banner('learning',
+        title(!c.periods.length ? 'Publica contenido gratuito' : c.verified ? 'Ventas habilitadas' : 'Crea tu primer borrador') +
+          hint('Cursos, rutinas y colecciones') +
+          action('Crear contenido', 'plus', () => {
+            draft = { id: uuid(), data: { kind: 'curso', lessons: [], items: [], price: 0, mode: 'once' } }
+            return go(editor, c)
+          }, 'primary inline')) +
+        (!c.periods.length
+          ? '<p class="notice">' + icon('clock') + 'Las ventas están en pausa. Puedes guardar cursos con precio como borradores.</p>'
+          : !c.verified ? '<p class="notice">' + icon('lock') + 'Verifica tu identidad y cuenta bancaria para vender. No necesitas Premium.</p>' : '') +
+        section('Cuenta de creador') +
         '<details><summary>Perfil público</summary>' +
         hint(home.handle) +
         area('bio', 'Descripción', c.description) +
@@ -1317,11 +1416,10 @@
           await render()
         }) +
         '</details>' +
-        primary('Crear contenido', () => {
-          draft = { id: uuid(), data: { kind: 'curso', lessons: [], items: [], price: 0, mode: 'once' } }
-          return go(editor, c)
-        }) +
-        row('Mis ganancias', () => go(wallet)) +
+        shortcut('Mis ganancias', 'Comisión del 30 % solo al retirar', 'wallet', () => go(wallet)) +
+        (home.bankEnabled === false ? '' : row('Identidad y banco', () => go(bankForm), '', 'lock')) +
+        section('Mi contenido', c.drafts.length) +
+        (!c.drafts.length ? empty('book', 'Aún no tienes contenido', 'Tus borradores y publicaciones se guardarán aquí.') : '') +
         c.drafts
           .map((d) =>
             card(
@@ -1331,17 +1429,19 @@
                   draft = structuredClone(d)
                   return go(editor, c)
                 },
-                d.published ? 'Publicada · v' + d.version : 'Borrador',
+                d.data.kind + ' · ' + (d.published ? 'Publicado · v' + d.version : 'Borrador'),
+                kindIcon(d.data.kind),
               ) +
                 (d.published
-                  ? link('Abrir ficha', () => go(detail, d.id)) +
-                    link('Retirar de venta', async () => {
-                      if (confirm('Los compradores conservarán su acceso. ¿Retirar?')) {
+                  ? '<div class="tools">' + link('Abrir ficha', () => go(detail, d.id)) +
+                    link(d.data.price ? 'Retirar de venta' : 'Dejar de publicar', async () => {
+                      if (confirm(d.data.price ? 'Los compradores conservarán su acceso. ¿Retirar?' : '¿Dejar de mostrar esta publicación en el catálogo?')) {
                         await api('withdrawOffer', { id: d.id })
                         await render()
                       }
-                    })
+                    }) + '</div>'
                   : ''),
+              'card publication',
             ),
           )
           .join(''),
@@ -1386,7 +1486,8 @@
     }
     return [
       'Crear contenido',
-      select(
+      section('Datos principales') +
+      '<section class="card">' + select(
         'kind',
         'Tipo',
         { curso: 'Curso', rutina: 'Rutina', colección: 'Colección', grupo: 'Comunidad' },
@@ -1395,22 +1496,17 @@
         input('title', 'Título', d.title) +
         input('topic', 'Tema', d.topic) +
         area('result', 'Resultado esperado', d.result) +
-        area('sample', 'Clase de muestra', d.sample) +
-        card(
-          '<strong>' +
-            esc(d.title || 'Portada TaskFlow') +
-            '</strong>' +
+        area('sample', 'Clase de muestra', d.sample) + '</section>' +
+        (home.privateMedia === false ? '' : '<details><summary>Portada</summary>' +
             hint(d.cover ? 'Portada personalizada' : 'Diseño automático') +
-            filebox('cover', 'Cambiar portada · hasta 4 MB', 'image/png,image/jpeg'),
-          'hero',
-        ) +
-        '<div class="stack" id="lessons">' +
+            filebox('cover', 'Cambiar portada · hasta 4 MB', 'image/png,image/jpeg') + '</details>') +
+        '<div class="stack" id="lessons">' + section('Actividades', d.lessons.length) +
         d.lessons
           .map((l, i) =>
             card(
-              input('day' + i, 'Día', l.day, 'type="number" min="1"') +
-                input('name' + i, 'Actividad o lección', l.name) +
-                input('minutes' + i, 'Minutos', l.minutes, 'type="number"') +
+              input('name' + i, 'Actividad o lección', l.name) +
+                '<div class="tools">' + input('day' + i, 'Día', l.day, 'type="number" min="1"') +
+                input('minutes' + i, 'Minutos', l.minutes, 'type="number"') + '</div>' +
                 area('instructions' + i, 'Instrucciones', l.instructions) +
                 input('example' + i, 'Ejemplo', l.example) +
                 filebox(
@@ -1448,9 +1544,9 @@
             ),
           )
           .join('') +
-        button('Añadir actividad', change(add)) +
+        action('Añadir actividad', 'plus', change(add), 'secondary') +
         '</div>' +
-        '<div id="groupFields" class="stack">' +
+        '<div id="groupFields" class="card">' + section('Comunidad') +
         area('rules', 'Reglas del grupo', d.rules) +
         check('locked', 'Solo publica el equipo', d.locked) +
         check('private', 'Grupo privado', d.private) +
@@ -1652,11 +1748,11 @@
     return [
       'Mis ganancias',
       card(
-        '<strong>Disponible para retiro</strong><div class="value">' +
+        '<span class="kicker">' + icon('wallet') + ' Disponible para retiro</span><div class="value">' +
           Q(Math.max(0, amt)) +
           '</div>' +
           hint('Retiro mínimo de Q600.00 antes de la comisión del 30 %.'),
-        'hero',
+        'hero balance',
       ) +
         card(
           pair('Por liberar', Q(s.pending)) +
