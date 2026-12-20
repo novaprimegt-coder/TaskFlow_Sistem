@@ -5,6 +5,9 @@ on:
       - qa/taskflow-ads-public-assets-20261121
       - main
     paths:
+      - 'taskflow-ads-bridge.js'
+      - 'taskflow-ads-runtime-v157.js'
+      - 'tests/taskflow-ads-opening-live.mjs'
       - 'tests/taskflow-ads-public-live.test.mjs'
       - '.github/workflows/taskflow-ads-public-live.yml'
   pull_request:
@@ -17,10 +20,14 @@ permissions:
 jobs:
   live-public-assets:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: node --test tests/taskflow-ads-public-live.test.mjs
+      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          npm install --no-save --no-package-lock playwright@1.51.1
+          node tests/taskflow-ads-opening-live.mjs

@@ -1,4 +1,4 @@
-/* TaskFlow ADS Bridge v3.11.0
+/* TaskFlow ADS Bridge v3.12.0
    Conecta TaskFlow_Sistem con el catálogo público aprobado de TaskFlow ADS Manager.
    No envía uid, email, hábitos, tareas, contraseñas ni datos administrativos. */
 (function(){
@@ -484,6 +484,7 @@ async function confirmAdEvent(payload,isClick=false){
  }
 }
 function recordAdEvent(type,ad,slot){
+ if(ad?.general)return;
  if(!adsPermitted()||!ad||!['impression','click'].includes(type)||!catalog.some(x=>x.id===ad.id&&x.campaignId===ad.campaignId&&x.src===ad.src))return;
  const sessionId=analyticsSessionId();if(!sessionId)return;
  const selectionToken=ad.selectionToken||(bannerStatus.get(slot)?.selectionToken||'');
@@ -548,6 +549,7 @@ function adMediaPlaying(media){
 }
 function recordVisibleAd(ad,slot,element){
  if(!ad||!visibleRect(element))return;
+ if(ad.general){recordGeneralView(ad,slot);return}
  const token=ad.selectionToken||(bannerStatus.get(slot)?.selectionToken||'');
  if(!/^[a-f0-9-]{36}$/i.test(token))return;
  const key=slot+':'+ad.campaignId+':'+ad.id+':'+token;
@@ -765,10 +767,110 @@ async function displayBanner(slot) {
  }
 }
 
+// Las vistas generales se limitan en el dispositivo. Nunca salen el contador,
+// el historial ni un identificador de visitante. El servidor no da un token.
+const GENERAL_URL=SELECTION_URL.replace('/choose/v161','/general/v1');
+const generalKey='taskflow_general_ads_day_v1';
+let generalScope='',generalItems=[],generalUntil=0,generalPending=null,generalHistory=null,generalRetry=0;
+function generalAccount(){
+ const auth=window.TaskFlowFirebase;
+ if(!authSettled||!auth?.initialize||signedInAccount()||!adsPermitted()||navigator.onLine===false)return '';
+ const kind=auth.workspaceKind?.(),user=auth.workspaceUser?.();
+ if(kind==='business'&&user?.uid)return 'business:'+user.uid;
+ if(kind||user)return '';
+ // Una restauración fallida o una cuenta aún en comprobación no es un invitado.
+ try{
+  if(localStorage.getItem('taskflow_firebase_session_v1')||sessionStorage.getItem('taskflow_firebase_session_v1'))return '';
+  if(auth.getMode?.()==='sdk'&&window.firebase?.auth?.().currentUser&&!auth.isAdsVisitor?.())return '';
+ }catch(_){return ''}
+ return 'guest';
+}
+function resetGeneral(){
+ clearTimeout(generalRetry);generalRetry=0;
+ generalPending?.abort();generalPending=null;generalItems=[];generalUntil=0;generalScope='';
+}
+function historyForGeneral(day){
+ try{
+  const saved=JSON.parse(localStorage.getItem(generalKey)||'null');
+  if(saved?.day===day&&Array.isArray(saved.views))generalHistory=saved;
+ }catch(_){}
+ if(generalHistory?.day!==day)generalHistory={day,views:[]};
+ return generalHistory.views;
+}
+function recordGeneralView(ad,slot){
+ if(ad.viewed||ad.scope!==generalAccount())return;
+ ad.viewed=true;
+ const views=historyForGeneral(ad.day);
+ views.push({campaign:ad.campaignId,code:ad.adCode,slot,at:Date.now()});
+ if(views.length>192)views.splice(0,views.length-192);
+ try{localStorage.setItem(generalKey,JSON.stringify(generalHistory))}catch(_){}
+}
+function generalInCatalog(ad){
+ return !lastRefresh||!!lastError||catalog.some(c=>c.placement===ad.placement&&c.id===ad.id&&
+  c.campaignId===ad.campaignId&&c.src===ad.src&&c.destination===ad.destination&&c.type===ad.type&&
+  countryCode(c.target.country)==='ALL'&&!c.target.region&&!c.target.city&&!c.target.neighborhood&&
+  !c.target.radius&&!c.interestTopics.length&&c.target.ageMin===18&&c.target.ageMax===65);
+}
+function generalChoice(slot){
+ if(!generalScope||generalScope!==generalAccount()||generalUntil<=Date.now())return null;
+ const options=generalItems.filter(ad=>ad.placement===slot&&generalInCatalog(ad)&&
+   (verticalFailures.get(ad.src)||0)<=Date.now()&&dateEligible({start:ad.day,end:ad.day}));
+ if(!options.length)return null;
+ const views=historyForGeneral(options[0].day),last=views.filter(x=>x.slot===slot).at(-1);
+ const paired=slot==='interaction'?activeVerticalAds.entry?.campaignId||views.at(-1)?.campaign:'';
+ const count=ad=>views.filter(x=>x.campaign===ad.campaignId).length;
+ const rank=ad=>Number(ad.adCode===last?.code)*16+Number(ad.campaignId===paired)*8+count(ad);
+ const choice=options.filter(ad=>count(ad)<ad.cap&&!(ad.adCode===last?.code&&Date.now()-last.at<ROTATION_PAUSE_MS))
+  .sort((a,b)=>rank(a)-rank(b))[0];
+ return choice?{...choice}:null;
+}
+async function refreshGeneral(force=false){
+ const scope=generalAccount();
+ if(scope!==generalScope){resetGeneral();generalScope=scope}
+ if(!scope||document.hidden||generalPending||(!force&&generalUntil>Date.now()))return;
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),5500);
+ generalPending=ctrl;
+ clearTimeout(generalRetry);
+ try{
+  const business=scope!=='guest',headers={};
+  if(business){
+   const token=await window.TaskFlowFirebase.workspaceToken?.();
+   if(!token||scope!==generalAccount())throw Error('SESSION');
+   headers.Authorization='Bearer '+token;
+  }
+  const response=await fetch(GENERAL_URL,{method:'POST',mode:'cors',credentials:'omit',cache:'no-store',
+   referrerPolicy:'no-referrer',signal:ctrl.signal,headers,body:business?'{"business":true}':'{}'});
+  if(!response.ok)throw Error('DELIVERY');
+  const {day,items}=await response.json();
+  if(scope!==generalAccount()||generalPending!==ctrl)return;
+  if(!Array.isArray(items)||!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('INVENTORY');
+  generalItems=items.slice(0,72).flatMap(({piece,adCode,profiles,cap})=>{
+   if(!/^\d{6}$/.test(adCode)||![1,2,3].includes(cap))return [];
+   return normalizeCampaign(piece).filter(ad=>VERTICAL_PLACEMENTS.includes(ad.placement)&&
+    !communityDestination(ad.destination)&&countryCode(ad.target.country)==='ALL'&&!ad.target.region&&!ad.target.city&&
+    adEligible(ad)&&ad.target.ageMin===18&&ad.target.ageMax===65&&!ad.interestTopics.length)
+    .map(ad=>({...ad,adCode,profiles,cap,day,scope,general:true}));
+  });
+  generalUntil=Date.now()+(generalItems.length?60000:12000);
+ }catch(_){
+  if(generalPending!==ctrl)return;
+  generalItems=[];generalUntil=Date.now()+2000;
+  generalRetry=setTimeout(()=>void refreshGeneral(),2200);
+ }finally{
+  clearTimeout(timer);
+  if(generalPending===ctrl){generalPending=null;applyWhenReady()}
+ }
+}
+
 function runtimeReady() {
  return !!(window.TaskFlowAdsV50?.render && VERTICAL_PLACEMENTS.every(slot => verticalApi(slot)?.setCreative));
 }
 
+function generalPromo(placement,creative){
+ const waiting=!creative&&Boolean(generalPending);
+ if(placement==='entry')window.TaskFlowAdsV50.setEntryInventoryPending?.(waiting);
+ window.TaskFlowAdsV50.setPromoReady(placement,!waiting&&!creative&&canShowPromo(placement,placement));
+}
 function enableUnfilledVerticalPromos(placement, creative) {
  // V189: preferir anuncios segmentados aprobados, reservando la promoción ADS
  // para ubicaciones sin creativo disponible (incluida la entrega fallida).
@@ -795,7 +897,8 @@ function apply() {
   const api = verticalApi(placement);
   const active = activeVerticalAds[placement];
   if(canPreserveOfflineVertical(placement,api,active))continue;
-  if (active && (!audienceIsCurrent() || !catalog.some(ad => ad.placement === placement &&
+  if (active && (active.general ? active.scope!==generalAccount()||!generalInCatalog(active) :
+      !audienceIsCurrent() || !catalog.some(ad => ad.placement === placement &&
       ad.campaignId === active.campaignId && ad.id === active.id && ad.renderRevision === active.renderRevision && adEligible(ad)))) {
    activeVerticalAds[placement] = null;
    api.setCreative(null);
@@ -803,15 +906,18 @@ function apply() {
   }
   if (!adsPermitted()) {api.setCreative(null);api.close(true);activeVerticalAds[placement]=null;continue;}
   if ((api.isRunning() && !(placement==='entry'&&api.isPromo?.())) || api.hasShown?.()) continue;
-  const ad = selectedCreatives(placement, placement, verticalFailures)[0];
-  if (ad && activeVerticalAds[placement]?.selectionToken === ad.selectionToken) continue;
+  const ad = selectedCreatives(placement, placement, verticalFailures)[0]||generalChoice(placement);
+  const current=activeVerticalAds[placement];
+  if (ad && current && (ad.general ? current.general&&current.adCode===ad.adCode&&current.src===ad.src :
+      current.selectionToken===ad.selectionToken)) continue;
   const accepted = api.setCreative(ad ? {
    type: ad.type, src: ad.src, destination: trackedDestination(ad), ctaLabel: ad.ctaLabel, sound: ad.sound,
    mediaWidth: ad.mediaWidth, mediaHeight: ad.mediaHeight, adCode: ad.adCode,
    campaignId: ad.campaignId, creativeId: ad.id, duration: ad.duration, profiles: ad.profiles,
   } : null);
   activeVerticalAds[placement] = accepted ? ad : null;
-  enableUnfilledVerticalPromos(placement, accepted);
+  if(generalScope&&generalScope===generalAccount())generalPromo(placement,accepted);
+  else enableUnfilledVerticalPromos(placement, accepted);
   if (accepted) document.dispatchEvent(new Event('taskflow:' + placement + '-ad-creative-ready'));
  }
  return true;
@@ -845,6 +951,12 @@ function finishVertical(placement, rejectedSrc) {
  if (rejectedSrc && ad.src !== rejectedSrc) return;
  activeVerticalAds[placement] = null;
  verticalApi(placement)?.setCreative(null);
+ if(ad.general){
+  if(rejectedSrc)verticalFailures.set(rejectedSrc,Date.now()+BANNER_RETRY_MS);
+  if(placement==='interaction'||rejectedSrc)void refreshGeneral();
+  applyWhenReady();
+  return;
+ }
  // Si el medio no se pudo cargar, su reserva todavía es válida en servidor.
  if(!rejectedSrc)completedSelections.add(ad.selectionToken);
  if (completedSelections.size > 500) completedSelections.delete(completedSelections.values().next().value);
@@ -876,7 +988,7 @@ for (const placement of VERTICAL_PLACEMENTS) {
  });
 }
 document.addEventListener('taskflow:home-visible',applyWhenReady);
-document.addEventListener('taskflow:entry-ad-reentered', () => { void refreshRecommendations(); });
+document.addEventListener('taskflow:entry-ad-reentered', () => { void refreshGeneral(true);void refreshRecommendations(); });
 document.addEventListener('taskflow:ad-media-rejected', event => {
  const {placement, src} = event.detail || {};
  if (VERTICAL_PLACEMENTS.includes(placement) && src) finishVertical(placement, src);
@@ -1052,7 +1164,7 @@ function schedule(){
  },ms)
 }
 const API={
- version:'3.11.0',
+ version:'3.12.0',
  types:LEGACY_TYPES,
  configure(options){
    if(!options||typeof options!=='object')return false;
@@ -1079,6 +1191,7 @@ function updateAudience() {
  }
  selectedTopic = topic;
  audienceState = account ? 'available' : authSettled || Date.now() >= audienceDeadline ? 'unavailable' : 'pending';
+ void refreshGeneral();
  applyWhenReady();
  if (audienceIsCurrent()) void refreshRecommendations();
  withdrawPreviousArea();
@@ -1101,7 +1214,7 @@ function boot() {
  void Promise.resolve(window.TaskFlowFirebase?.initialize?.()).then(() => {
   authSettled = true;
   updateAudience();
-  if(!signedInAccount()&&window.TaskFlowFirebase?.initialize){
+  if(!signedInAccount()&&!generalAccount()&&window.TaskFlowFirebase?.initialize){
    // El SDK puede restaurar la sesión justo después de inicializar su persistencia.
    setTimeout(()=>{if(!signedInAccount())document.dispatchEvent(new Event('taskflow:entry-unavailable'))},350);
   }
@@ -1120,6 +1233,7 @@ window.addEventListener('pageshow', () => {
 }, {passive: true});
 window.addEventListener('online', () => { updateAudience(); void connectLiveCatalog(); void refresh(); void recoverOwnedAds(); }, {passive: true});
 window.addEventListener('offline', () => {
+ resetGeneral();
  document.dispatchEvent(new Event('taskflow:entry-unavailable'));
  stopLiveCatalog();
  clearSelections(true);
@@ -1139,6 +1253,9 @@ document.addEventListener('taskflow:age-updated',event=>{
 });
 document.addEventListener('taskflow:permissions-ready',()=>{updateAudience();applyWhenReady()});
 document.addEventListener('taskflow:ad-interaction-count',event=>{
+ if(generalAccount()&&event.detail?.count>=event.detail?.required-3){
+  void refreshGeneral();applyWhenReady();return;
+ }
  if(event.detail?.count!==Math.max(1,event.detail?.required-3)||!audienceIsCurrent())return;
  if(!selectedCreatives('interaction','interaction',verticalFailures).length){
   void refresh(true);void refreshRecommendations();
@@ -1153,7 +1270,7 @@ document.addEventListener('taskflow:ads-profile-updated',()=>{
  void refreshRecommendations();
 });
 document.addEventListener('taskflow:noads-status-updated', e => {
- if (!adsPermitted()) { stopLiveCatalog(); apply(); }
+ if (!adsPermitted()) { resetGeneral();stopLiveCatalog(); apply(); }
  else { updateAudience(); void connectLiveCatalog(); void refresh(); void refreshRecommendations(); }
 });
 document.addEventListener('visibilitychange', () => {
@@ -1166,6 +1283,7 @@ setInterval(withdrawPreviousArea, 60000);
 // Aviso local entre los dos sistemas; no incluye datos de personas ni campañas.
 let managerRefreshTimer=0;
 function managerChangedCatalog(){
+ if(generalAccount())void refreshGeneral(true);
  emptyChecks.clear();
  clearTimeout(managerRefreshTimer);
  managerRefreshTimer=setTimeout(()=>void refresh(true),150);

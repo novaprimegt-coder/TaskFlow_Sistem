@@ -1218,18 +1218,19 @@ function startEntryWindow(){
   window.__tfEntryReady.then(()=>{
    splashPending=false;
    if(entryClosed)return;
-   if(!canPresent()||choosing()||navigator.onLine===false)return finishEntryWindow();
-   // Usar el último medio segundo de la portada para la reserva o el
-   // decodificador. Al vencer, pasar al inicio sin interrumpir al usuario.
+   if(paidNoAds()||permissionsOpen()||choosing()||document.hidden||navigator.onLine===false)return finishEntryWindow();
+   // En una apertura sin caché, la sesión puede terminar de validarse al
+   // final de la portada. Mantener una ventana acotada sin irrumpir en Inicio.
+   const waiting=entryInventoryPending||!!entry.getCreative()||!canPresent();
    entryTimer=setTimeout(()=>{
     if(entryClosed)return;
-    if(entry.isRunning())return finishEntryWindow();
+    if(entry.isRunning()||!canPresent())return finishEntryWindow();
     setPromoReady('entry',true);
     void showEntry().finally(()=>{if(!entryClosed)finishEntryWindow()});
     entryTimer=setTimeout(finishEntryWindow,100);
-   },400);
-   if(!entryInventoryPending||entry.getCreative()||!window.TaskFlowFirebase?.getUser?.()?.uid){
-    setPromoReady('entry',true);
+   },waiting?2400:400);
+   if(!entryInventoryPending||entry.getCreative()){
+    setPromoReady('entry',!entry.getCreative());
     void showEntry();
    }
   });
@@ -1286,8 +1287,9 @@ async function showEntry() {
   finishEntryWindow();
   return true;
 }
+const communityBlocksAd=()=>window.TaskFlowCommunities?.active&&!window.TaskFlowCommunities?.businessHome;
 async function showInteraction() {
-  const canShow = () => !window.TaskFlowCommunities?.active && !document.getElementById('tfEntryCover') && interactionArmed && canPresent() && !choosing() && !entry.isRunning() && (entryShown || !entryInventoryPending);
+  const canShow = () => !communityBlocksAd() && !document.getElementById('tfEntryCover') && interactionArmed && canPresent() && !choosing() && !entry.isRunning() && (entryShown || !entryInventoryPending);
   if (readCount() < REQUIRED_TAPS || !await interaction.start(canShow)) return false;
   interactionArmed = false;
   setCount(0);
@@ -1318,8 +1320,10 @@ window.TaskFlowInteractionAdV57 = {
 };
 
 function captureTap(event) {
-  if (window.TaskFlowCommunities?.active || event.target?.closest?.('#tfProfileOverlay,tf-quick-access,tf-community-view')) return;
+  if (communityBlocksAd() || event.target?.closest?.('#tfProfileOverlay,tf-quick-access')) return;
   const target = event.composedPath?.()[0] || event.target;
+  if(event.target?.closest?.('tf-community-view')&&(!window.TaskFlowCommunities?.businessHome||
+    target?.closest?.('button,input,select,textarea,a,form,[contenteditable]')))return;
   if (document.getElementById('tfEntryCover') || !event.isTrusted || event.detail < 1 || !available() || entry.isOpen() || interaction.isOpen() ||
       target?.closest?.('#tfPermissionGateT52,#tfEntryAdV56,#tfInteractionAdV57,.tf50-ad-slot')) return;
   interactionArmed = !target?.closest?.('select,input:is([type="file"],[type="date"],[type="time"],[type="color"],[type="datetime-local"],[type="month"],[type="week"]),.date-field-premium,#tfProfilePhotoChange');

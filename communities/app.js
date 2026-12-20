@@ -128,7 +128,7 @@
       .map(([k, v]) => `<option value="${esc(k)}" ${value === k ? 'selected' : ''}>${esc(v)}</option>`)
       .join('')}</select></label>`
   const workspaceStyle=document.createElement('style')
-  workspaceStyle.textContent='html[data-tf-business] body > :not(tf-community-view){display:none!important}html[data-tf-business] body{background:#061327!important}'
+  workspaceStyle.textContent='html[data-tf-business] body > :not(tf-community-view,#tfEntryProgress,#tfEntryAdV56,#tfInteractionAdV57){display:none!important}html[data-tf-business] body{background:#061327!important}'
   document.head.append(workspaceStyle)
   const stylesheet = `<link rel="stylesheet" href="${new URL('styles.css?v=business1', base)}">`
   const brand = `<span class="brand" aria-hidden="true"><svg viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"><path fill="#090926" d="M12 1 22 7v12l-10 6L2 19V7Z"/><path d="M7 9h10M7 13h7M7 17h10"/></svg><b>TaskFlow</b></span>`
@@ -256,6 +256,11 @@
     }
   }
   async function render() {
+    // No abrir el panel por encima del anuncio inicial si la red respondió tarde.
+    if(seller()&&!dialog.open&&document.querySelector('#tfEntryAdV56[open]')){
+      await new Promise(resolve=>document.addEventListener('taskflow:entry-ad-complete',resolve,{once:true}))
+      if(!seller())return
+    }
     const entry = stack.at(-1)
     if (!entry) return close()
     const currentPage = ++page
@@ -2136,6 +2141,10 @@
     }
   }
   window.TaskFlowCommunities = {
+    get businessHome() {
+      return seller() && dialog.open && stack.length===1 && !loading &&
+        main.getAttribute('aria-busy')!=='true' && !root.activeElement?.matches('input,select,textarea')
+    },
     get active() {
       return dialog.open
     },
