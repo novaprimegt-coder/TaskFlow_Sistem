@@ -203,7 +203,7 @@ test("desconexión conserva únicamente el anuncio visible, aprobado y preparado
  let permitted=true,account="u1",prepared=true,sponsored=true,closed=0,removed=0;
  const api={isSponsored:()=>sponsored,canFinishOffline:()=>prepared,setCreative:()=>removed++,close:()=>closed++};
  const ctx={navigator:{onLine:false},adsPermitted:()=>permitted,audienceState:"available",audienceKey:x=>x,signedInAccount:()=>account,audienceScope:"u1",catalog:[ad],adEligible:()=>true,
-  recommendations:new Map(),checkedSlots:new Set(),bannerStatus:new Map(),bannerSlots:()=>[],window:{},VERTICAL_PLACEMENTS:["entry"],verticalApi:()=>api,activeVerticalAds:{entry:ad}};
+  recommendations:new Map(),checkedSlots:new Set(),emptyChecks:new Map(),bannerStatus:new Map(),bannerSlots:()=>[],window:{},VERTICAL_PLACEMENTS:["entry"],verticalApi:()=>api,activeVerticalAds:{entry:ad}};
  runInNewContext(src.slice(start,end),ctx);
  assert.equal(ctx.canPreserveOfflineVertical("entry",api,ad),true);ctx.clearSelections(true);
  assert.equal(ctx.activeVerticalAds.entry,ad);assert.equal(closed,0);assert.equal(removed,0);
@@ -319,7 +319,7 @@ test("Una reserva vigente de un archivo fallido cede el turno sin repetir la sol
  const catalog=["bad","good"].map(id=>({id,campaignId:"cmp_"+id,src:"https://example.test/"+id,placement:"entry"}));
  const recommendations=new Map([["entry",{campaignId:"cmp_bad",adId:"bad",selectionToken:"previous",expiresAt:Date.now()+60000}]]);
  let calls=0;
- const ctx={catalog,recommendations,completedSelections:new Set(),checkedSlots:new Set(),
+ const ctx={catalog,recommendations,completedSelections:new Set(),checkedSlots:new Set(),emptyChecks:new Map(),
   verticalFailures:new Map([[catalog[0].src,Date.now()+60000]]),bannerFailures:new Map(),
   VERTICAL_PLACEMENTS:["entry"],catalogRevision:1,audienceScope:"owner",selectedTopic:"",
   adsPermitted:()=>true,audienceIsCurrent:()=>true,analyticsSessionId:()=>token,adEligible:()=>true,

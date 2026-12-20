@@ -41,11 +41,37 @@
   :host{container-type:inline-size}
   dialog{color:inherit;padding:0;background:#0b1b30;border:1px solid #335b74;border-radius:20px;width:min(440px,96vw);max-height:90dvh;overflow:auto;overscroll-behavior:contain}
   dialog::backdrop{background:#000a}dialog>.sheet{margin:0}
+  .sheet{background:linear-gradient(155deg,#102b43,#0b1b31 56%);padding:15px;border:1px solid #284961;gap:15px;box-shadow:inset 0 1px #ffffff0a}
+  h3{font-size:20px;letter-spacing:-.5px}.bar{height:4px}
+  fieldset.pickers{display:grid;gap:7px}.pickers legend{margin:0 0 9px;color:#d1e5fa;font-size:14px}
+  .pick{display:flex;position:relative;align-items:center;gap:11px;padding:11px 12px;min-height:46px;border:1px solid #304f6b;border-radius:14px;background:#0b1e34;cursor:pointer;line-height:1.32}
+  .pick b{font-size:14px;font-weight:650}.pick small{display:block;font-weight:450;margin-top:4px;font-size:12px}
+  .pick:has(:checked){border-color:#4ce3d1;background:linear-gradient(110deg,#0a3e4a,#123247)}
+  .pick:has(:checked) b{color:#87ffed}
+  .pick input{appearance:none;min-height:0;flex:0 0 18px;width:18px;height:18px;margin:0;padding:0;border-radius:50%;border:1.5px solid #7c9ab9;cursor:pointer}
+  .pick input:checked{box-shadow:inset 0 0 0 3px #0a3345;background:#60e9d7;border-color:#60e9d7}
+  .pick:focus-within{outline:2px solid #74dcea;outline-offset:1px}
+  .period{border:0;padding:0;gap:10px}.period+.period{padding-top:14px;border-top:1px solid #2a445a}
+  .period .row:has(:only-child){display:none}
+
+  .week .chip{min-height:40px}input,button,textarea{border-radius:13px}
+  button.primary{min-height:47px;font-size:15px}button:only-child{width:100%}
+  .chip,.pick,button{touch-action:manipulation}
+  summary{padding:12px 0}details+details{border-top:1px solid #28435c}
+  .note{background:#091a2f;border:1px solid #2d4a60;padding:14px}
+  @container(max-width:295px){.sheet{padding:12px}.pick{padding:10px}.week .chip{font-size:11px}}
   </style>`
   const button=(action,label,style='')=>`<button type="button" data-do="${action}" class="${style}">${label}</button>`
   const input=(id,label,type,value='',attrs='')=>`<label>${label}<input type="${type}" id="${id}" value="${esc(value)}" ${attrs}></label>`
   const num=(id,label,value,max=1440)=>input(id,label,'number',value,`min="0" step="1" max="${max}" inputmode="numeric"`)
-  const select=(id,label,items,current='')=>`<label>${label}<select id="${id}"><option value="">Selecciona</option>${Object.entries(items).map(([key,label])=>`<option value="${key}" ${key===current?'selected':''}>${label}</option>`).join('')}</select></label>`
+  const examples={
+    fixed:'Entro y salgo a la misma hora los días que trabajo.',
+    variable:'Por ejemplo, el lunes salgo a las 4 y el martes a las 6.',
+    shift:'Repito un ciclo de trabajo y descanso, por ejemplo, 12 y 36 horas.',
+    alternate:'Trabajo 24 horas y descanso las siguientes 24.'
+  }
+  const select=(id,label,items,current='')=>`<fieldset class="pickers" id="${id}"><legend>${label}</legend>
+    ${Object.entries(items).map(([key,text])=>`<label class="pick"><input type="radio" name="${id}" value="${key}" ${key===current?'checked':''}><span><b>${esc(text)}</b>${id==='workMode'&&examples[key]?`<small>${examples[key]}</small>`:''}</span></label>`).join('')}</fieldset>`
   const tags=(key,items,list=[])=>`<div class="tags">${items.map(value=>`<label class="chip"><input type="checkbox" name="${key}" value="${value}" ${list.includes(value)?'checked':''}>${value}</label>`).join('')}</div>`
   const consent=(key,label)=>`<label class="choice"><input id="${key}" type="checkbox"><span>${label}</span></label>`
   const defaultBlock=(extra={})=>({start:'',end:'',days:[...m.allDays],...extra})
@@ -55,23 +81,22 @@
     return `<div class="stack">${items.map((item,i)=>{
       const id=part=>ids(key,i,part)
       const title=item.category?m.categories[item.category]:label
-      return `<div class="period"><div class="row"><b>${title}</b>${optional||items.length>1?button('remove:'+key+':'+i,'Quitar','small remove'):''}</div>
+      return `<div class="period ${key}"><div class="row"><b>${title}</b>${optional||items.length>1?button('remove:'+key+':'+i,'Quitar','small remove'):''}</div>
        <div class="columns">${input(id('start'),key==='sleep'?'Me duermo':'Desde','time',item.start)}${input(id('end'),key==='sleep'?'Me levanto':'Hasta','time',item.end)}</div>
-       <fieldset><legend>Días de inicio</legend><div class="week">${m.allDays.map(d=>`<label class="chip"><input type="checkbox" name="${id('days')}" aria-label="${days[d]}" value="${d}" ${item.days.includes(d)?'checked':''}>${days[d].slice(0,2)}</label>`).join('')}</div></fieldset>
-       <div class="row">${button('week:'+key+':'+i,'Lun a vie','small') + button('all:'+key+':'+i,'Todos','small') + button('none:'+key+':'+i,'Ninguno','small')}</div>
+       <fieldset><legend>${key==='sleep'?'¿Qué noches sigues este horario?':'¿Qué días empieza este horario?'}</legend><div class="week">${m.allDays.map(d=>`<label class="chip"><input type="checkbox" name="${id('days')}" aria-label="${days[d]}" value="${d}" ${item.days.includes(d)?'checked':''}>${days[d].slice(0,2)}</label>`).join('')}</div></fieldset>
       </div>`
     }).join('')}${addLabel?button('add:'+key,'+ '+addLabel):''}</div>`
   }
   function job(w) {
     const shift=w.mode==='shift'||w.mode==='alternate'
-    return select('workMode','¿Cómo es tu jornada?',m.modes,w.mode)+(!w.mode||w.mode==='none'?'':`
+    return select('workMode','¿Qué horario de trabajo tienes?',{...m.modes,variable:'Cambia según el día',shift:'Otros turnos rotativos',alternate:'Turno de 24 × 24'},w.mode)+(!w.mode||w.mode==='none'?'':`
       ${select('place','¿Dónde trabajas?',{fixed:'Lugar fijo',mobile:'Distintos lugares',remote:'En casa'},w.place)}
-      ${shift?input('anchor','Fecha de un inicio de turno','date',w.anchor)+input('shiftStart','Hora de entrada','time',w.start)+
+      ${shift?input('anchor','¿Qué día empiezas un turno?','date',w.anchor)+input('shiftStart','Hora de entrada','time',w.start)+
         (w.mode==='shift'?`<div class="columns">${num('on','Horas de turno',w.on,168)}${num('off','Horas libres',w.off,336)}</div>`:
           '<p>Se repiten 24 horas de trabajo y 24 libres a partir de esa referencia.</p>'):
         periods('shifts',w.shifts,'Trabajo','Añadir otro horario')}
-      ${num('after','Recuperación después de cada turno (min)',w.rest)}
-      ${select('flex','¿Tienes pausas autorizadas para actividades personales?',{no:'No',yes:'Sí, en ciertas horas'},w.flex===true?'yes':w.flex===false?'no':'')}
+      ${num('after','Minutos de descanso después del trabajo',w.rest)}
+      ${select('flex','¿Puedes hacer alguna actividad personal en tus pausas?',{no:'No',yes:'Sí, en horarios específicos'},w.flex===true?'yes':w.flex===false?'no':'')}
       ${w.flex?'<p>Las pausas se cuentan aparte, solo mientras trabajas y fuera del descanso.</p><b>¿Qué puedes hacer?</b>'+tags('activities',m.activities,w.activities)+periods('breaks',w.breaks,'Pausa autorizada','Añadir pausa'):''}`)
   }
   function summary(plan) {
@@ -86,7 +111,7 @@
       <p>Objetivos · ${plan.goals.join(' · ')}</p>`
   }
   const brandHtml=()=>`<div class="eyebrow">Business · Guatemala</div><h3>Registra tu marca</h3>
-    <p>Solo para empresas y emprendimientos. El nombre, el eslogan y la actividad aparecerán en tus publicaciones.</p>
+    <p>Tu nombre comercial, eslogan y actividad aparecerán en tus publicaciones.</p>
     ${select('brandType','Tipo de marca',{empresa:'Empresa',emprendimiento:'Emprendimiento'})}
     ${input('brandName','Nombre visible de la marca','text','','maxlength="80" autocomplete="organization" placeholder="Ej. Estudio Norte"')}
     ${input('slogan','Eslogan','text','','maxlength="100" placeholder="Ej. Aprende a tu ritmo"')}
@@ -119,9 +144,9 @@
     return data
   }
   function questionnaire(root, pane, edit=false) {
-    let plan=draft(),step=0,type='personal',savedRevision=0,sending=false
+    let brandDraft=[],plan=draft(),step=0,type='personal',savedRevision=0,sending=false
     const at=id=>root.querySelector('#'+id)
-    const value=id=>at(id)?.value??''
+    const value=id=>at(id)?.querySelector('input:checked')?.value??at(id)?.value??''
     const numeric=id=>at(id)?.valueAsNumber
     const selected=name=>Array.from(root.querySelectorAll('input[name="'+name+'"]:checked'),e=>e.value)
     const target=edit?root.querySelector('dialog'):root
@@ -149,12 +174,12 @@
       }
     }
     function body(){
-      if(step===0)return `<p>Indica tu horario habitual. Si la hora final es anterior, se cuenta hasta el día siguiente.</p>
-        ${periods('sleep',plan.sleep,'Sueño','Otro horario de sueño')}
-        <b>Reserva diaria en minutos</b><div class="columns">${num('rest','Descanso',plan.rest)}${num('buffer','Imprevistos',plan.buffer)}</div>
-        <p>Puedes ajustar los valores sugeridos. Tu horario es privado y podrás cambiarlo en Perfil.</p>`
+      if(step===0)return `<p>Elige a qué hora te duermes y cuándo te levantas. Si duermes de noche, contamos hasta la mañana siguiente.</p>
+        ${periods('sleep',plan.sleep,'Sueño','Otro horario para algunos días')}
+        <b>Tiempo que quieres dejar libre cada día</b><div class="columns">${num('rest','Descanso (min)',plan.rest)}${num('buffer','Imprevistos (min)',plan.buffer)}</div>
+        <p>Estos minutos se reservan antes de sugerirte rutinas. Podrás cambiarlos en Perfil.</p>`
       if(step===1)return job(plan.work)
-      if(step===2)return `<p>Añade las horas que ya tienes ocupadas. Las que coinciden solo se descuentan una vez.</p>
+      if(step===2)return `<p>Elige una actividad para indicar su horario. Si no tienes otras ocupaciones, pasa a tus metas.</p>
         <div class="tags">${Object.entries(m.categories).map(([k,v])=>button('busy:'+k,'+ '+v,'small')).join('')}</div>
         ${periods('busy',plan.busy,'Ocupación','',true)}
         <fieldset><legend>¿Qué quieres priorizar?</legend>${tags('goals',m.goals,plan.goals)}</fieldset>`
@@ -175,7 +200,7 @@
         <div class="bar"><span style="width:${(step+1)*25}%"></span></div>
         <h3 tabindex="-1">${['Sueño y descanso','Trabajo y turnos','Ocupaciones y metas','Tu tiempo disponible'][step]}</h3>
         ${body()}`)+'<div id="setupError" role="alert"></div>'+
-        (brand?'':`<div class="row">${step?button('back','Atrás'):''}${step<3?button('next',step===2?'Ver mi semana':'Continuar','primary'):button('change','Modificar horarios')+ (edit?button('save','Guardar','primary'):'')}</div>`)+
+        (brand?'':`<div class="row">${step>0&&step<3?button('back','Atrás'):''}${step<3?button('next',step===2?'Ver mi semana':'Continuar','primary'):button('change','Modificar horarios')+ (edit?button('save','Guardar','primary'):'')}</div>`)+
         (edit?button('cancel','Cerrar sin guardar'):'')+'</section>'
       if(focus){
         if(edit)target.scrollTop=0
@@ -186,7 +211,7 @@
     root.addEventListener('input',()=>error(''))
     root.addEventListener('change',e=>{
       if(type!=='personal'||step!==1)return
-      const key=e.target.id
+      const key=e.target.name||e.target.id
       if(!['workMode','flex'].includes(key))return
       capture()
       const w=plan.work
@@ -199,6 +224,7 @@
         if(w.flex&&!w.breaks)w.breaks=[defaultBlock()]
       }
       show(false)
+      at(key)?.querySelector('input:checked')?.focus({preventScroll:true})
     })
     root.addEventListener('click',async e=>{
       const b=e.target.closest('button[data-do]')
@@ -235,6 +261,13 @@
           if(key==='sleep')plan.sleep[0].days=[...new Set([...plan.sleep[0].days,...removed.days])]
         }else if(action==='add'||action==='busy'){
           const targetList=action==='busy'?plan.busy:list(key)
+          const unfinished=targetList.findIndex(block=>(action!=='busy'||block.category===key)&&(!block.start||!block.end))
+          if(unfinished>=0){
+            const part=targetList[unfinished].start?'end':'start'
+            const field=at(ids(action==='busy'?'busy':key,unfinished,part))
+            field?.focus();field?.scrollIntoView({block:'center'})
+            throw Error('Completa este horario antes de añadir otro.')
+          }
           if(targetList.length>=40)throw Error('Se alcanzó el máximo de horarios.')
           let next=action==='busy'?defaultBlock({category:key}):defaultBlock()
           if(key==='sleep'){
@@ -252,23 +285,28 @@
           show(false)
           at(ids(action==='busy'?'busy':key,targetList.length-1,'start')).scrollIntoView({block:'center'})
           return
-        }else if(['week','all','none'].includes(action)){
-          list(key)[index].days=action==='week'?[1,2,3,4,5]:action==='all'?[...m.allDays]:[]
         }
         show(['next','back','change'].includes(action))
       }catch(e){error(e.message)}
     })
     return {
       choose(kind){
+        if(type==='personal'&&target.querySelector('.sheet'))capture()
+        if(type==='business')brandDraft=[...target.querySelectorAll('input,textarea')].map(f=>[f.value,f.checked])
         type=kind;root.host.hidden=type==='ads'
         show(false)
+        if(type==='business')target.querySelectorAll('input,textarea').forEach((f,i)=>{
+          if(!brandDraft[i])return
+          if(['radio','checkbox'].includes(f.type))f.checked=brandDraft[i][1]
+          else f.value=brandDraft[i][0]
+        })
       },
       open(profile){
         type='personal';plan=structuredClone(profile.setup||draft());savedRevision=profile.revision
         step=profile.setup?3:0
         show(false);target.showModal();target.scrollTop=0
       },
-      reset(){type='personal';step=0;plan=draft();savedRevision=0;if(!edit)show(false)},
+      reset(){brandDraft=[];type='personal';step=0;plan=draft();savedRevision=0;if(!edit)show(false)},
       name:()=>type==='business'?value('brandName').trim():byId('tfProfileName')?.value.trim()||'',
       read(){
         try{

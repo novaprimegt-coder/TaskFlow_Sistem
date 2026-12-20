@@ -96,7 +96,7 @@ async function run(kind,width,mode){
       await tab('Business')
       assert(!await el('#tfProfileName').isVisible())
       assert(!await el('#tf203Gender').isVisible())
-      assert.equal(await el('#brandType option').count(),3)
+      assert.equal(await el('#brandType input[type=radio]').count(),2)
       await shot('brand')
       await brand(p,kind)
       await el('#acceptPaypal').uncheck()

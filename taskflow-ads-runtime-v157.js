@@ -1062,9 +1062,9 @@ function createVerticalAd({placement, id, part}) {
       }
       const pending=preparedMedia||prepareAdMedia(selected);
       preparedMedia=pending;
-      // Al concluir la portada solo se puede mostrar material ya decodificado.
-      const node=placement==='entry' && window.__tfEntryReady && !pending.ready
-        ? null : await pending.promise;
+      // La ventana de ingreso ya tiene límite. Un archivo que aún se está
+      // descargando no es un error de reproducción ni merece 60 s de bloqueo.
+      const node=await pending.promise;
       if(preparedMedia===pending)preparedMedia=null;
       if (creative !== selected || !canStart()) {
         disposeMedia(node);
@@ -1128,7 +1128,8 @@ function createVerticalAd({placement, id, part}) {
     if(JSON.stringify(next)!==JSON.stringify(creative)){
       preparedMedia?.cancel();preparedMedia=null;creative=next;
     }
-    if(placement==='entry'&&creative&&!media&&!starting&&!preparedMedia&&!document.hidden&&promosEnabled&&canShowAds()){
+    if(creative&&!media&&!starting&&!preparedMedia&&!document.hidden&&promosEnabled&&canShowAds()&&
+       (placement==='entry'||(readCount()>=REQUIRED_TAPS-3&&!entry.isRunning()))){
       const selected=creative,pending=prepareAdMedia(selected);
       preparedMedia=pending;
       void pending.promise.then(node=>{
@@ -1187,7 +1188,7 @@ function finishEntryWindow(){
  entryClosed=true;
  entryInventoryPending=false;
  clearTimeout(entryTimer);
- if(!entry.isRunning()&&!entry.isSponsored())entry.setCreative(null);
+ if(!entry.isOpen?.()&&!entry.isSponsored())entry.setCreative(null);
  revealApp();
 }
 function startEntryWindow(){
@@ -1204,9 +1205,19 @@ function startEntryWindow(){
    splashPending=false;
    if(entryClosed)return;
    if(!canPresent()||choosing()||navigator.onLine===false)return finishEntryWindow();
-   setPromoReady('entry',true);
-   entryTimer=setTimeout(finishEntryWindow,500);
-   void showEntry();
+   // Usar el último medio segundo de la portada para la reserva o el
+   // decodificador. Al vencer, pasar al inicio sin interrumpir al usuario.
+   entryTimer=setTimeout(()=>{
+    if(entryClosed)return;
+    if(entry.isRunning())return finishEntryWindow();
+    setPromoReady('entry',true);
+    void showEntry().finally(()=>{if(!entryClosed)finishEntryWindow()});
+    entryTimer=setTimeout(finishEntryWindow,100);
+   },400);
+   if(!entryInventoryPending||entry.getCreative()||!window.TaskFlowFirebase?.getUser?.()?.uid){
+    setPromoReady('entry',true);
+    void showEntry();
+   }
   });
  };
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
@@ -1251,7 +1262,7 @@ function setPromoReady(placement, ready) {
 const available = () => promosEnabled && !document.hidden && !permissionsOpen() && canShowAds();
 const canPresent = () => available() && !document.documentElement.classList.contains('tf-paypal-noads-checking');
 const choosing = () => window.TaskFlowSelectsV159?.isOpen() ||
-  Boolean(document.querySelector('.tf-icon-picker.open,.tf-icon-sheet.tf-v102-detached-open'));
+  Boolean(document.querySelector('#tfProfileOverlay.open,.tf-icon-picker.open,.tf-icon-sheet.tf-v102-detached-open'));
 const entryOpportunity = () => !entryClosed && !entryShown && !splashPending && (!!entry.getCreative() || promoReady.has('entry'));
 const canEnter = () => entryOpportunity() && canPresent() && !choosing() && !interaction.isOpen();
 async function showEntry() {
@@ -1293,12 +1304,13 @@ window.TaskFlowInteractionAdV57 = {
 };
 
 function captureTap(event) {
-  if (window.TaskFlowCommunities?.active || event.target?.closest?.('tf-quick-access,tf-community-view')) return;
+  if (window.TaskFlowCommunities?.active || event.target?.closest?.('#tfProfileOverlay,tf-quick-access,tf-community-view')) return;
   const target = event.composedPath?.()[0] || event.target;
   if (document.getElementById('tfEntryCover') || !event.isTrusted || event.detail < 1 || !available() || entry.isOpen() || interaction.isOpen() ||
       target?.closest?.('#tfPermissionGateT52,#tfEntryAdV56,#tfInteractionAdV57,.tf50-ad-slot')) return;
   interactionArmed = !target?.closest?.('select,input:is([type="file"],[type="date"],[type="time"],[type="color"],[type="datetime-local"],[type="month"],[type="week"]),.date-field-premium,#tfProfilePhotoChange');
   setCount(Math.min(readCount() + 1, REQUIRED_TAPS));
+  if(clickCount===REQUIRED_TAPS-3&&interaction.getCreative())interaction.setCreative(interaction.getCreative());
   document.dispatchEvent(new CustomEvent('taskflow:ad-interaction-count', {
     detail: {count: clickCount, required: REQUIRED_TAPS},
   }));

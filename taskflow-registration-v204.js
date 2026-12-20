@@ -134,7 +134,7 @@ function mount(pane,actions){
  if(!pane?.isConnected||!actions||actions.parentNode!==pane||$('tf203Fields'))return;
  const label=document.querySelector('label[for="tfProfileName"]');if(label)label.textContent='Nombres';
  const wrap=document.createElement('div');wrap.id='tf203Fields';
- wrap.innerHTML='<fieldset class="tf205-gender"><legend>Tipo de cuenta</legend><div class="tf205-gender-options"><label><input type="radio" name="tfAccountType" value="personal" checked><span>Personal</span></label><label><input type="radio" name="tfAccountType" value="business"><span>Business</span></label><label><input type="radio" name="tfAccountType" value="ads"><span>ADS</span></label></div><small id="tfAccountHelp">Solo agenda, hábitos, tareas y compras. Cada cuenta tiene un único uso.</small></fieldset>'+
+ wrap.innerHTML='<fieldset class="tf205-gender"><legend>Tipo de cuenta</legend><div class="tf205-gender-options"><label><input type="radio" name="tfAccountType" value="personal" checked><span>Personal</span></label><label><input type="radio" name="tfAccountType" value="business"><span>Business</span></label><label><input type="radio" name="tfAccountType" value="ads"><span>ADS</span></label></div><small id="tfAccountHelp">Organiza tu día y encuentra tiempo para tus rutinas.</small></fieldset>'+
  '<div class="tf-profile-field"><label for="tf203Age">Edad</label><input id="tf203Age" type="number" min="13" max="120" step="1" required inputmode="numeric" placeholder="Tu edad"></div>'+
  '<fieldset id="tf203Gender" class="tf205-gender"><legend>Género</legend><div class="tf205-gender-options"><label><input type="radio" name="tf205Gender" value="male"><span>Masculino</span></label><label><input type="radio" name="tf205Gender" value="female"><span>Femenino</span></label></div></fieldset>'+
  '<div class="tf-profile-field"><label for="tf203Country">País (automático)</label><input id="tf203Country" readonly value="No disponible"></div>'+
@@ -178,27 +178,58 @@ function mount(pane,actions){
    choices.closest('section')?.querySelector('label[for="tf203Age"]')?.replaceChildren(type==='business'?'Edad del responsable (18 años o más)':'Edad');
    details?.choose(type);
    $('tfAccountHelp').textContent={
-    personal:'Solo agenda, hábitos, tareas y compras. Cada cuenta tiene un único uso.',
-    business:'Cuenta comercial en Guatemala. Para uso personal, elige Personal.',
-    ads:'Solo publicidad para tu marca o para terceros. Usa un correo distinto al de Personal o Business.'
+    personal:'Organiza tu día y encuentra tiempo para tus rutinas.',
+    business:'Vende como empresa o emprendimiento en Guatemala.',
+    ads:'Crea anuncios para tu marca o tus clientes. Usa un correo exclusivo para ADS.'
    }[type];
    if(type!=='ads'||frame)return;
-   const url='https://novaprimegt-coder.github.io/TaskFlow_ADS_Manager/?registro=taskflow';
+   const url='https://novaprimegt-coder.github.io/TaskFlow_ADS_Manager/?registro=taskflow&v=1235';
    const status=document.createElement('div');
    status.setAttribute('role','status');status.textContent='Cargando registro de ADS…';
    frame=document.createElement('iframe');
    frame.title='Crear cuenta ADS';frame.src=url;frame.referrerPolicy='no-referrer';
    const fallback=document.createElement('a');
    fallback.href=url;fallback.textContent='Abrir registro en ADS Manager';
-   slot.append(status,frame,fallback);
+   slot.append(status,frame);
    const timer=setTimeout(()=>{status.textContent='Si el formulario tarda, abre el registro en ADS Manager.';slot.prepend(fallback)},12000);
    frame.addEventListener('load',()=>{
      try{
        const box=frame.contentDocument?.querySelector('html.tfSignup #authView .auth-box');
        if(!box)return;
-       clearTimeout(timer);status.remove();
-       const resize=()=>{if(box.offsetHeight)frame.style.height=Math.ceil(box.getBoundingClientRect().height+24)+'px'};
+       clearTimeout(timer);status.remove();fallback.remove();
+       const doc=box.ownerDocument,card=slot.closest('.tf-profile-card');
+       const resize=()=>{
+         const height=Math.ceil(box.getBoundingClientRect().height);
+         if(height&&frame.style.height!==height+12+'px')frame.style.height=height+12+'px';
+       };
        new ResizeObserver(resize).observe(box);resize();
+       if(!card)return;
+       // En WebView el gesto dentro del iframe no siempre pasa a la tarjeta.
+       // Un solo controlador por documento y solo para gestos verticales.
+       let drag=null;
+       const reset=()=>{drag=null};
+       doc.addEventListener('touchstart',e=>{
+         const t=e.touches[0];drag=e.touches.length===1?{x:t.clientX,y:t.screenY,start:t.screenY,active:false}:null;
+       },{passive:true});
+       doc.addEventListener('touchmove',e=>{
+         if(!drag||e.touches.length!==1||!e.cancelable||e.defaultPrevented)return reset();
+         const t=e.touches[0],dy=drag.y-t.screenY;
+         if(!drag.active){
+          if(Math.abs(drag.start-t.screenY)<6)return;
+          if(Math.abs(t.clientX-drag.x)>Math.abs(drag.start-t.screenY))return reset();
+          drag.active=true;
+         }
+         drag.y=t.screenY;
+         const list=e.target.closest?.('.tf-country-results');
+         const pane=list&&((dy<0&&list.scrollTop>0)||(dy>0&&list.scrollTop+list.clientHeight<list.scrollHeight-1))?list:card;
+         e.preventDefault();pane.scrollTop+=dy;
+       },{passive:false});
+       for(const event of ['touchcancel','touchend'])doc.addEventListener(event,reset,{passive:true});
+       doc.addEventListener('focusin',event=>{
+        const field=event.target;
+        if(!field.matches?.('input:not([type=file])'))return;
+        setTimeout(()=>{if(doc.activeElement===field)field.scrollIntoView({block:'nearest'})},220);
+       });
      }catch(_){/* El enlace directo sigue disponible. */}
    });
  }

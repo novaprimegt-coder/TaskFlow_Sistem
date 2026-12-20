@@ -4,13 +4,13 @@ export async function schedule(p,shift=false){
   await el('sleep0_start').fill('22:00')
   await el('sleep0_end').fill('06:00')
   await click()
-  await el('workMode').selectOption(shift?'alternate':'none')
+  await el('workMode').locator('input[value="'+(shift?'alternate':'none')+'"]').check()
   if(shift) {
-    await el('place').selectOption('fixed')
+    await el('place').locator('input[value=fixed]').check()
     await el('anchor').fill('2026-12-19')
     await el('shiftStart').fill('08:00')
     await el('after').fill('120')
-    await el('flex').selectOption('yes')
+    await el('flex').locator('input[value=yes]').check()
     await p.getByText('Leer',{exact:true}).click()
     await el('breaks0_start').fill('13:00')
     await el('breaks0_end').fill('13:30')
@@ -23,7 +23,7 @@ export async function schedule(p,shift=false){
   assert.equal(await p.locator('#tfAccountDetails details').count(),7)
 }
 export async function brand(p,kind='empresa'){
-  await p.selectOption('#brandType',kind)
+  await p.locator('#brandType input[value="'+kind+'"]').check()
   await p.fill('#brandName','Escuela de Ejemplo')
   await p.fill('#slogan','Un día a la vez')
   await p.fill('#activity','Enseñamos hábitos de estudio')

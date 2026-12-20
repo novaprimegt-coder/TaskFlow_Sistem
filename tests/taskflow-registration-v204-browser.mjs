@@ -26,7 +26,7 @@ try{
  check(!api.readForm().ok,'Horario faltante aceptado');
  const ui=$('tfAccountDetails').shadowRoot, field=id=>ui.getElementById(id),next=()=>ui.querySelector('[data-do=next]').click();
  field('sleep0_start').value='22:00';field('sleep0_end').value='06:00';next();
- field('workMode').value='none';field('workMode').dispatchEvent(new Event('change',{bubbles:true}));next();
+ field('workMode').querySelector('input[value=none]').click();next();
  ui.querySelector('[name=goals]').click();next();
  check(api.readForm().ok,'Edad válida rechazada');
  $('tf203Age').value='21';$('tf203Age').dispatchEvent(new Event('input'));

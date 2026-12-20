@@ -1,4 +1,4 @@
-/* TaskFlow ADS Bridge v3.10.0
+/* TaskFlow ADS Bridge v3.11.0
    Conecta TaskFlow_Sistem con el catálogo público aprobado de TaskFlow ADS Manager.
    No envía uid, email, hábitos, tareas, contraseñas ni datos administrativos. */
 (function(){
@@ -18,7 +18,7 @@ const sectionTopic = () => '';
 const signedInAccount = () => String(window.TaskFlowFirebase?.getUser?.()?.uid || '');
 // La ubicación aproximada, si existe y está autorizada, la calcula el servidor.
 const selectedAdArea = () => null;
-// The client receives only campaign references, never commercial weighting or budget data.
+// Selections contain public creative data only. Budget and weighting remain private.
 const SELECTION_URL='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-delivery/choose/v161';
 const CONFIRM_URL='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-delivery/confirm';
 const GEO_WITHDRAW_URL='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-delivery/geo/withdraw';
@@ -57,7 +57,7 @@ async function recoverOwnedAds(force=false){
 let recommendations = new Map();
 let recommendationRequest = null, recommendationQueued = false, recommendationRetry = 0;
 const completedSelections = new Set();
-const checkedSlots = new Set();
+const checkedSlots = new Set(), emptyChecks=new Map();
 // Solo referencias de creativos públicos realmente vistos; historial local limitado a 24 h.
 const rotationMemory=new Map();
 const ROTATION_MAX=64,ROTATION_TTL=86400000;
@@ -102,6 +102,10 @@ function rotationExclusions(account,placement,slot){
 }
 function rotationRequest(placement,slot,sessionId,account,failed=[]){
  const payload={placement,slot,sessionId,audienceVersion:2,fullHD:placement!=='banner',excludedCreativeKeys:[],recentCreativeKeys:[]};
+ if(placement==='interaction'){
+  const entry=recommendations.get('entry')
+  if(entry?.expiresAt>Date.now()&&!completedSelections.has(entry.selectionToken))payload.pairedCampaign=entry.campaignId
+ }
  for(const key of new Set([...rotationExclusions(account,placement,slot),...failed])){
   if(!key||payload.excludedCreativeKeys.length>=12)break;
   payload.excludedCreativeKeys.push(key);
@@ -138,7 +142,7 @@ function rotationHints(account,placement,slot){
 
 function retryRecommendations(ms){
  if(recommendationRetry)clearTimeout(recommendationRetry);
- recommendationRetry=setTimeout(()=>{recommendationRetry=0;if(config.enabled&&catalog.length)void refreshRecommendations()},Math.max(250,Number(ms)||4000));
+ recommendationRetry=setTimeout(()=>{recommendationRetry=0;if(config.enabled&&audienceIsCurrent()&&!document.hidden)void refreshRecommendations()},Math.max(250,Number(ms)||4000));
 }
 function clearRecommendationRetry(){if(recommendationRetry)clearTimeout(recommendationRetry);recommendationRetry=0}
 
@@ -162,7 +166,7 @@ function verticalApi(placement) {
 }
 
 async function loadRecommendations() {
- if (!adsPermitted() || !audienceIsCurrent() || !catalog.length) {
+ if (!adsPermitted() || !audienceIsCurrent()) {
   applyWhenReady();
   return;
  }
@@ -186,18 +190,25 @@ async function loadRecommendations() {
   // Otra ubicación puede haber detectado el fallo de este mismo archivo.
   // Conservar la reserva solo si aún corresponde a un anuncio reproducible.
   if (selectedCreatives(placement,slot,failures).length) return;
+  if ((emptyChecks.get(slot)||0)>Date.now())return;
   recommendations.delete(slot);
   const candidates = catalog.filter(ad => ad.placement === placement && adEligible(ad));
-  if (!candidates.length) return;
+  // No depender de que el listado de Firestore llegue antes de la selección.
+  // Solo usar recuperación para ubicaciones verticales y sesiones autorizadas.
+  const direct=!candidates.length&&placement!=='banner'&&(!lastRefresh||!!lastError||!catalog.length||catalog.every(ad=>ad.direct));
+  if (!candidates.length&&!direct) return;
+  if(direct&&checkedSlots.has(slot)&&Date.now()-lastDirectCheck[slot]<12000)return;
+  if(direct)lastDirectCheck[slot]=Date.now();
   const failed=candidates.filter(ad=>(failures.get(ad.src)||0)>Date.now());
   const payload=rotationRequest(placement,slot,sessionId,scope,failed.map(ad=>publicCreativeKey(ad.campaignId,ad.id)));
-  if(candidates.every(ad=>failed.includes(ad)||payload.excludedCreativeKeys.includes(publicCreativeKey(ad.campaignId,ad.id)))){
+  if(direct)payload.resolveCreative=true;
+  if(!direct&&candidates.every(ad=>failed.includes(ad)||payload.excludedCreativeKeys.includes(publicCreativeKey(ad.campaignId,ad.id)))){
    if(placement==='entry')document.dispatchEvent(new Event('taskflow:entry-unavailable'));
    recommendations.delete(slot);checkedSlots.add(slot);applyWhenReady();return;
   }
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 12000);
-  let selected = null,empty=false;
+  let selected = null,empty=false,restored=null;
   try {
    const response = await fetch(SELECTION_URL, {
     method: 'POST', mode: 'cors', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
@@ -205,7 +216,11 @@ async function loadRecommendations() {
     body: JSON.stringify(payload),
    });
    if (response.ok) {
-    const {campaignId, adId, selectionToken, adCode, profiles} = await response.json();
+    const {campaignId, adId, selectionToken, adCode, profiles,piece} = await response.json();
+    if(direct&&piece&&piece.campaignId===campaignId&&Array.isArray(piece.ads)&&piece.ads.length===1){
+     restored=normalizeCampaign(piece).find(ad=>ad.id===adId&&ad.placement===placement&&adEligible(ad));
+     if(restored)candidates.push(restored);
+    }
     empty=campaignId===null;
     if (typeof selectionToken === 'string' && /^[a-f0-9-]{36}$/i.test(selectionToken) &&
         candidates.some(ad => ad.campaignId === campaignId && ad.id === adId && (failures.get(ad.src)||0)<=Date.now()) &&
@@ -219,15 +234,34 @@ async function loadRecommendations() {
   } catch (_) {} finally { clearTimeout(timer); }
   if (scope !== audienceScope || revision !== catalogRevision || !audienceIsCurrent()) return;
   if(placement==='entry'&&verticalApi(placement)?.hasShown?.())return;
+  if(empty)emptyChecks.set(slot,Date.now()+(Date.now()-catalogChangedAt<6000?1000:10000));
+  if(direct&&!selected&&!empty)retryDirectSelection(slot,scope);
   if(placement==='entry'&&empty)document.dispatchEvent(new Event('taskflow:entry-unavailable'));
   checkedSlots.add(slot);
-  if (selected && !completedSelections.has(selected.selectionToken)) recommendations.set(slot, selected);
+  if (selected && !completedSelections.has(selected.selectionToken)) {
+   if(restored){
+    catalog=catalog.filter(a=>!a.direct||a.placement!==placement);
+    catalog.push({...restored,direct:true});
+   }
+   recommendations.set(slot, selected);
+  }
   else recommendations.delete(slot);
   applyWhenReady();
  };
  // El ingreso y la interacción no esperan las solicitudes de banners.
  // Los banners se seleccionan en orden para evitar duplicados simultáneos.
- await Promise.all([...slots.filter(x=>x.placement!=='banner').map(requestSlot),(async()=>{for(const slot of slots.filter(x=>x.placement==='banner'))await requestSlot(slot)})()]);
+ const vertical=slots.filter(x=>x.placement!=='banner');
+ const requestVertical=async()=>{
+  // Entry stays first. Coordinate the next placement only when campaigns overlap.
+  const pending=vertical.find(x=>x.placement==='entry');
+  const next=vertical.find(x=>x.placement==='interaction');
+  const initial=new Set(catalog.filter(x=>x.placement==='entry').map(x=>x.campaignId));
+  if(pending&&next&&(!catalog.length||initial.size>0&&catalog.some(x=>x.placement==='interaction'&&initial.has(x.campaignId)))){
+   await requestSlot(pending);
+   await requestSlot(next);
+  }else await Promise.all(vertical.map(requestSlot));
+ };
+ await Promise.all([requestVertical(),(async()=>{for(const slot of slots.filter(x=>x.placement==='banner'))await requestSlot(slot)})()]);
  applyWhenReady();
  if (slots.some(({slot,placement}) => !recommendations.has(slot) && catalog.some(ad => ad.placement === placement && adEligible(ad)))) {
   const age = Date.now() - catalogChangedAt;
@@ -235,6 +269,13 @@ async function loadRecommendations() {
  } else clearRecommendationRetry();
 }
 
+function retryDirectSelection(slot,scope){
+ setTimeout(()=>{
+  if(!document.hidden&&scope===audienceScope&&audienceIsCurrent()&&!recommendations.has(slot)&&!catalog.some(ad=>ad.placement===slot)&&!verticalApi(slot)?.hasShown?.()){
+   checkedSlots.delete(slot);void refreshRecommendations();
+  }
+ },2200);
+}
 function settleUnavailable() {
  for (const slot of [...bannerSlots(), ...VERTICAL_PLACEMENTS]) checkedSlots.add(slot);
  applyWhenReady();
@@ -274,7 +315,7 @@ function canPreserveOfflineVertical(placement,api,active){
 }
 function clearSelections(preservePlaying=false) {
  recommendations.clear();
- checkedSlots.clear();
+ checkedSlots.clear();emptyChecks.clear();
  bannerStatus.clear();
  for (const slot of bannerSlots()) window.TaskFlowAdsV50?.render?.(slot, null, false);
  for (const placement of VERTICAL_PLACEMENTS) {
@@ -624,6 +665,7 @@ function normalizeCampaign(c){
 }
 const bannerFailures = new Map(), bannerStatus = new Map(), bannerBusy = new Set();
 const verticalFailures = new Map();
+const lastDirectCheck={entry:0,interaction:0};
 const IMAGE_TIMEOUT_MS = 16000, BANNER_RETRY_MS = 60000;
 
 function selectedCreatives(placement, slot, failures) {
@@ -730,7 +772,7 @@ function runtimeReady() {
 function enableUnfilledVerticalPromos(placement, creative) {
  // V189: preferir anuncios segmentados aprobados, reservando la promoción ADS
  // para ubicaciones sin creativo disponible (incluida la entrega fallida).
- const catalogChecked = lastRefresh > 0 || Boolean(lastError) || navigator.onLine === false;
+ const catalogChecked = lastRefresh > 0 || Boolean(lastError) || navigator.onLine === false || catalog.some(ad=>ad.direct);
  const eligible = catalog.some(ad => ad.placement === placement && adEligible(ad));
  const selectionChecked = !eligible || checkedSlots.has(placement) || !audienceIsCurrent();
  if(placement==='entry'){
@@ -851,13 +893,13 @@ function applyWhenReady(){
 function rebuildCatalog() {
  const next = rawCampaigns.flatMap(normalizeCampaign);
  const signature = JSON.stringify(next);
- if (signature !== catalogSignature) {
+ if (signature !== catalogSignature || catalog.some(ad=>ad.direct)) {
   catalogSignature = signature;
   catalogRevision++;
   catalogChangedAt = Date.now();
   const previous = catalog;
   catalog = next;
-  checkedSlots.clear();
+  checkedSlots.clear();emptyChecks.clear();
   for (const [slot, selected] of recommendations) {
    const placement = VERTICAL_PLACEMENTS.includes(slot) ? slot : 'banner';
    const isSelected = ad => ad.placement === placement && ad.campaignId === selected.campaignId &&
@@ -973,7 +1015,7 @@ async function fetchCatalog(epoch){
 async function refresh(confirmServer=false){
  if(config.enabled&&!adsPermitted())return false;
  if(!config.enabled){stopLiveCatalog();catalog=[];rawCampaigns=[];catalogSignature='';clearSelections();applyWhenReady();return false}
- if(liveConnected&&!confirmServer&&Date.now()-lastServerCheck<30000){rebuildCatalog();return true}
+ if(liveConnected&&!confirmServer&&Date.now()-lastServerCheck<30000&&!catalog.some(a=>a.direct)){rebuildCatalog();return true}
  const epoch=liveSerial;
  if(refreshing&&refreshEpoch===epoch){
   if(confirmServer)followUpRefresh=true;
@@ -986,6 +1028,7 @@ async function refresh(confirmServer=false){
   if(epoch===liveSerial&&!liveConnected&&adsPermitted()){
    lastError=String(error?.message||'No se pudo consultar el catálogo').slice(0,120);
    console.warn('TaskFlow ADS no disponible:',lastError);applyWhenReady();
+   if(audienceIsCurrent())void refreshRecommendations();
   }
   return false;
  }).finally(()=>{
@@ -998,10 +1041,18 @@ async function refresh(confirmServer=false){
 }
 function schedule(){
  clearInterval(refreshTimer);refreshTimer=0;if(!config.enabled)return;
- const ms=Math.max(10000,Number(config.refreshMs)||10000);refreshTimer=setInterval(()=>{if(!document.hidden)void refresh()},ms)
+ const ms=Math.max(10000,Number(config.refreshMs)||10000);
+ refreshTimer=setInterval(()=>{
+  if(document.hidden||navigator.onLine===false)return;
+  if(signedInAccount()!==audienceScope)updateAudience();
+  if(!adsPermitted())return;
+  void connectLiveCatalog();
+  void refresh();
+  if(audienceIsCurrent()&&(!catalog.length||lastError))void refreshRecommendations();
+ },ms)
 }
 const API={
- version:'3.10.0',
+ version:'3.11.0',
  types:LEGACY_TYPES,
  configure(options){
    if(!options||typeof options!=='object')return false;
@@ -1086,7 +1137,13 @@ document.addEventListener('taskflow:age-updated',event=>{
  if(!adsPermitted()){stopLiveCatalog();clearSelections();applyWhenReady();return}
  updateAudience();void connectLiveCatalog();void refresh();
 });
-document.addEventListener('taskflow:permissions-ready', applyWhenReady);
+document.addEventListener('taskflow:permissions-ready',()=>{updateAudience();applyWhenReady()});
+document.addEventListener('taskflow:ad-interaction-count',event=>{
+ if(event.detail?.count!==Math.max(1,event.detail?.required-3)||!audienceIsCurrent())return;
+ if(!selectedCreatives('interaction','interaction',verticalFailures).length){
+  void refresh(true);void refreshRecommendations();
+ }
+});
 document.addEventListener('taskflow:ads-geo-preference-changed',()=>{
  updateAudience();
  void refreshRecommendations();
@@ -1109,6 +1166,7 @@ setInterval(withdrawPreviousArea, 60000);
 // Aviso local entre los dos sistemas; no incluye datos de personas ni campañas.
 let managerRefreshTimer=0;
 function managerChangedCatalog(){
+ emptyChecks.clear();
  clearTimeout(managerRefreshTimer);
  managerRefreshTimer=setTimeout(()=>void refresh(true),150);
 }
