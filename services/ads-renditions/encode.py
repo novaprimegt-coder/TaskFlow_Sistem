@@ -97,18 +97,18 @@ def run(argv):
                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE).stdout
 
 
-def encode(source, dest, duration):
+def encode(source, dest, duration, compact=False):
     if not math.isfinite(duration) or not 9.95 <= duration <= 180.05:
         raise ValueError("duration")
     # Reserve space for audio and the container. No shell interpolation of media metadata.
     for factor in (0.92, 0.69):
-        rate = min(1450, int(factor*LIMIT*8/1000/duration)-64)
+        rate = min(650 if compact else 1450, int(factor*LIMIT*8/1000/duration)-64)
         run(["ffmpeg","-nostdin","-v","error","-y","-protocol_whitelist","file",
              "-format_whitelist","mov,mp4,m4a,3gp,3g2,mj2,matroska,webm","-threads","3",
              "-i",str(source),"-map","0:v:0","-map","0:a:0?","-map_metadata","-1","-t",str(duration),
              "-vf","scale=1080:1920:flags=lanczos,setsar=1,fps=24",
              "-c:v","libx264","-threads","3","-preset","veryfast","-profile:v","high","-level","4.0",
-             "-pix_fmt","yuv420p","-b:v",f"{rate}k","-maxrate",f"{rate}k","-bufsize",f"{2*rate}k",
+             "-pix_fmt","yuv420p","-b:v",f"{rate}k","-maxrate",f"{rate}k","-bufsize",f"{rate if compact else 2*rate}k",
              "-g","48","-c:a","aac","-b:a","56k","-movflags","+faststart",str(dest)])
         if 0 < dest.stat().st_size <= LIMIT:
             break
@@ -142,14 +142,53 @@ def original(src, path, expected):
     return digest.hexdigest()
 
 
-def process(key, src, cache, folder):
+def mobile_copy(key, src, manifest, folder, cache):
+    # Mantener la copia de mejor calidad para redes rápidas. Para la red lenta
+    # reutilizar el MP4 ya verificado en vez de descargar de nuevo el original 4K.
+    if manifest["bytes"]*8/manifest["duration"] < 880000:
+        return "already_small"
     try:
-        manifest = json.loads(request(API+"/manifest/"+key))
-        if manifest.get("source")==src and manifest.get("bytes",0)>0:
+        mini=json.loads(request(API+"/compact-info/"+key))
+        if mini.get("source")==src and 0<mini["bytes"]<manifest["bytes"]:
             return "available"
     except HTTPError as e:
         if e.code!=404:
             raise
+    if manifest.get("url")!=API+"/media/"+key:
+        raise ValueError("wrong host")
+    data=request(API+"/media/"+key,bound=LIMIT,timeout=75)
+    if len(data)!=manifest["bytes"]:
+        raise ValueError("size mismatch")
+    digest=sha256(data).hexdigest()
+    if ("low",digest) not in cache:
+        encoder()
+        source=folder/"primary.mp4"
+        source.write_bytes(data)
+        dest=folder/("compact-"+digest+".mp4")
+        seconds=encode(source,dest,float(manifest["duration"]),compact=True)
+        cache[("low",digest)]=(dest,seconds)
+    dest,seconds=cache[("low",digest)]
+    out=dest.read_bytes()
+    if len(out)>=len(data):
+        return "already_small"
+    info=protected("save-compact",key,out,{"Content-Type":"video/mp4","X-Original-Source":src,
+       "X-SHA256":sha256(out).hexdigest(),"X-Input-SHA256":digest,"X-Duration":str(seconds),
+       "X-Width":"1080","X-Height":"1920"})
+    if not info.get("ok") or request(API+"/compact/"+key,headers={"Range":"bytes=0-1023"},bound=1024)!=out[:1024]:
+        raise ValueError("compact playback")
+    print(f"Verified compact video, {len(out)} bytes, {seconds:.2f}s",flush=True)
+    return "verified"
+
+
+def process(key, src, cache, folder):
+    try:
+        manifest = json.loads(request(API+"/manifest/"+key))
+    except HTTPError as e:
+        if e.code!=404:
+            raise
+        manifest={}
+    if manifest.get("source")==src and manifest.get("bytes",0)>0:
+        return mobile_copy(key,src,manifest,folder,cache)
     try:
         job = protected("source",key)
     except HTTPError as e:
@@ -180,6 +219,7 @@ def process(key, src, cache, folder):
     if not out.get("ok") or request(API+"/media/"+key,headers={"Range":"bytes=0-1023"},bound=1024)!=data[:1024]:
         raise ValueError("playback")
     print(f"Verified mobile video, {len(data)} bytes, {seconds:.2f}s", flush=True)
+    mobile_copy(key,src,{"url":API+"/media/"+key,"bytes":len(data),"duration":seconds},folder,cache)
     return "verified"
 
 

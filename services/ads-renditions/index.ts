@@ -3,7 +3,7 @@ import {createRemoteJWKSet,jwtVerify} from 'npm:jose@6.1.0';
 import {createDriveStorage} from './drive-client.mjs';
 import postgres from 'npm:postgres@3.4.7';
 const ROOT='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-rendition-v1215';
-const TABLE='taskflow_ads_video_renditions_v1', ID=/^[A-Za-z0-9_-]{3,128}$/, MAX=8*1024*1024;
+const STANDARD='taskflow_ads_video_renditions_v1',LOW='taskflow_ads_video_renditions_low_v1', ID=/^[A-Za-z0-9_-]{3,128}$/, MAX=8*1024*1024;
 const PLAY='https://vgjpzvkfzahziwzwwkbx.supabase.co/functions/v1/taskflow-ads-media-drive-v1212/play/';
 const GH='https://token.actions.githubusercontent.com',BRANCH='refs/heads/main';
 const keys=createRemoteJWKSet(new URL(GH+'/.well-known/jwks'));
@@ -63,19 +63,23 @@ async function bounded(req){
  try{while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;check(total<=MAX,'INPUT');chunks.push(value)}}finally{try{await reader.cancel()}catch{}}
  check(n===total,'INPUT');const bytes=new Uint8Array(total);let i=0;for(const part of chunks){bytes.set(part,i);i+=part.length}return bytes;
 }
-const coords=(owner,cid,aid)=>({uid:owner,campaignId:cid,adId:aid+'_rendition_v1'});
+const coords=(owner,cid,aid,low)=>({uid:owner,campaignId:cid,adId:aid+(low?'_compact_v1':'_rendition_v1')});
 Deno.serve(async req=>{
  try{
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
   const u=new URL(req.url),parts=u.pathname.split('/').filter(Boolean),action=parts.at(-3),cid=parts.at(-2)||'',aid=parts.at(-1)||'';
-  check(['manifest','media','ingest','source'].includes(action)&&ID.test(cid)&&ID.test(aid),'NOT_FOUND');
+  const low=['compact','compact-info','save-compact'].includes(action),TABLE=low?LOW:STANDARD;
+  check(['manifest','media','ingest','source','compact','compact-info','save-compact'].includes(action)&&ID.test(cid)&&ID.test(aid),'NOT_FOUND');
   const client=db();
-  if(action==='ingest'||action==='source'){
+  if(action==='ingest'||action==='source'||action==='save-compact'){
    check(req.method==='POST','NOT_FOUND');await worker(req);
    const {owner,ad,originalHash}=await approved(client,cid,aid);
    check(internalVideo(ad,cid,aid),'NOT_FOUND');
    if(action==='source')return json({source:ad.src,duration:Number(ad.duration),hash:originalHash||null});
-   if(originalHash)check(req.headers.get('X-Input-SHA256')===originalHash,'SOURCE_MISMATCH');
+   if(low){
+    const {data:primary,error}=await client.from(STANDARD).select('sha256,owner_uid,original_src,byte_size').eq('campaign_id',cid).eq('creative_id',aid).maybeSingle();
+    check(!error&&primary?.owner_uid===owner&&primary.original_src===ad.src&&primary.sha256===req.headers.get('X-Input-SHA256')&&Number(req.headers.get('content-length'))<primary.byte_size,'SOURCE_MISMATCH');
+   }else if(originalHash)check(req.headers.get('X-Input-SHA256')===originalHash,'SOURCE_MISMATCH');
    check(req.headers.get('X-Original-Source')===ad.src,'SOURCE_MISMATCH');
    const duration=Number(req.headers.get('X-Duration')),digest=req.headers.get('X-SHA256')||'';
    check(req.headers.get('content-type')==='video/mp4'&&req.headers.get('X-Width')==='1080'&&req.headers.get('X-Height')==='1920'&&Number.isFinite(duration)&&Math.abs(duration-Number(ad.duration))<=.25&&/^[0-9a-f]{64}$/.test(digest),'INPUT');
@@ -83,7 +87,7 @@ Deno.serve(async req=>{
    check(!error,'STORE');
    if(old?.owner_uid===owner&&old.original_src===ad.src&&old.sha256===digest)return json({ok:true,size:old.byte_size,reused:true});
    const bytes=await bounded(req);check(String.fromCharCode(...bytes.subarray(4,8))==='ftyp'&&await hash(bytes)===digest,'INPUT');
-   const c=coords(owner,cid,aid),a={mime:'video/mp4',size:bytes.length};
+   const c=coords(owner,cid,aid,low),a={mime:'video/mp4',size:bytes.length};
    const d=storage(),session=await d.begin(c,a);let result;
    for(let offset=0;offset<bytes.length;offset+=4*1024*1024){
     const end=Math.min(bytes.length,offset+4*1024*1024);
@@ -102,10 +106,10 @@ Deno.serve(async req=>{
   const {data:row,error}=await client.from(TABLE).select('*').eq('campaign_id',cid).eq('creative_id',aid).maybeSingle();
   check(!error&&row,'NOT_FOUND');
   const {owner,ad}=await approved(client,cid,aid);check(owner===row.owner_uid&&ad.src===row.original_src,'NOT_FOUND');
-  if(action==='manifest')return json({source:row.original_src,url:ROOT+'/media/'+cid+'/'+aid,width:row.width,height:row.height,duration:Number(row.duration),bytes:row.byte_size});
+  if(action==='manifest'||action==='compact-info')return json({source:row.original_src,url:ROOT+(low?'/compact/':'/media/')+cid+'/'+aid,width:row.width,height:row.height,duration:Number(row.duration),bytes:row.byte_size});
   const range=req.headers.get('range');check(!range||/^bytes=(?:[0-9]+-[0-9]*|-[0-9]+)$/.test(range)&&range.length<=60,'INPUT');
   if(req.method==='HEAD')return new Response(null,{status:200,headers:{...cors,'Content-Type':'video/mp4','Content-Length':String(row.byte_size),'Accept-Ranges':'bytes'}});
-  const response=await storage().read(row.drive_file_id,coords(owner,cid,aid),{mime:'video/mp4',size:row.byte_size},range);
+  const response=await storage().read(row.drive_file_id,coords(owner,cid,aid,low),{mime:'video/mp4',size:row.byte_size},range);
   const headers=new Headers(response.headers);for(const [k,v] of Object.entries(cors))headers.set(k,v);
   headers.set('Cache-Control','private, no-store');return new Response(response.body,{status:response.status,headers});
  }catch(e){const c=e instanceof Error?e.message:'UNKNOWN';return json({ok:false,code:c==='AUTH'?'AUTH':c==='INPUT'?'INPUT':c==='NOT_FOUND'?'NOT_FOUND':'UNAVAILABLE'},c==='AUTH'?403:c==='INPUT'?400:c==='NOT_FOUND'?404:503)}
