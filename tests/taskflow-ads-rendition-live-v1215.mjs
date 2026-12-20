@@ -48,8 +48,11 @@ try{
  await page.evaluate(speed=>Object.defineProperty(navigator,'connection',{configurable:true,value:{effectiveType:speed>1?'4g':'3g',downlink:speed,saveData:false}}),downlink);
  await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:downlink>1?70:250,downloadThroughput:downlink*128000,uploadThroughput:32000,connectionType:downlink>1?'cellular4g':'cellular3g'});
  for(const {f,cid,aid,m} of checked.values()){
+  const compact=await fetch(base+'/compact-info/'+cid+'/'+aid,{signal:AbortSignal.timeout(15000)});
+  const small=compact.status===200?await compact.json():null;
+  if(m.bytes*8/m.duration>=880000)assert(small?.bytes>0&&small.bytes<m.bytes&&small.source===m.source);
   const creative={type:'video',campaignId:cid,creativeId:aid,src:f.src.stringValue,duration:Number(f.duration.doubleValue??f.duration.integerValue),mediaWidth:Number(f.width.integerValue??f.width.doubleValue),mediaHeight:Number(f.height.integerValue??f.height.doubleValue),
-   profiles:{sourceHash:createHash('sha256').update(m.source).digest('hex'),light:m.bytes,hq:0}};
+   profiles:{sourceHash:createHash('sha256').update(m.source).digest('hex'),light:m.bytes,hq:0,compact:small?.bytes||0}};
   const result=await page.evaluate(async c=>{
    const t=performance.now(),v=await qa.prepareAdVideo(c).promise;
    if(!v)return {ready:false};
@@ -59,7 +62,7 @@ try{
    await v.play();
    return {ready:true,src:v.src,width:v.videoWidth,height:v.videoHeight,ms:Math.round(performance.now()-t)};
   },creative);
-  assert.equal(result.ready,true);assert.equal(result.src,m.url,'Must use verified lightweight copy, not original');assert.equal(result.width,1080);assert.equal(result.height,1920);
+  assert.equal(result.ready,true);assert.equal(result.src,downlink===1&&small?small.url:m.url,'Must use verified variant for this connection');assert.equal(result.width,1080);assert.equal(result.height,1920);
   await page.waitForFunction(()=>window.qaVideo.currentTime>=10||window.qaVideo.ended,{},{timeout:35000});
   const playback=await page.evaluate(()=>{const v=window.qaVideo;const r={time:v.currentTime,stalls:window.qaStalls,failed:window.qaFailed};window.qaStop();qa.disposeMedia(v);v.remove();return r});
   console.log('Real '+f.placement.stringValue+' at '+downlink+' Mbps: startup '+result.ms+'ms, playback '+playback.time.toFixed(2)+'s, '+playback.stalls+' recoveries.');

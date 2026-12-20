@@ -656,7 +656,7 @@ function preferHighAdQuality(connection){
     (!Number.isFinite(connection?.downlink) || connection.downlink>=5);
 }
 const renditionId=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{3,128}$/.test(value);
-async function resolveAdVideoRendition(creative,highQuality=false){
+async function resolveAdVideoRendition(creative,highQuality=false,compact=false){
   if(!renditionId(creative.campaignId)||!renditionId(creative.creativeId)||!Number.isFinite(creative.duration)||creative.duration<9.95||typeof fetch!=='function')return null;
   const suffix='/'+encodeURIComponent(creative.campaignId)+'/'+encodeURIComponent(creative.creativeId);
   const root=highQuality?RENDITION_HQ_ROOT:RENDITION_ROOT;
@@ -666,12 +666,13 @@ async function resolveAdVideoRendition(creative,highQuality=false){
     try{
       const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(creative.src));
       const hex=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
-      const bytes=highQuality?creative.profiles.hq:creative.profiles.light;
+      const bytes=compact?creative.profiles.compact:highQuality?creative.profiles.hq:creative.profiles.light;
       if(hex===creative.profiles.sourceHash&&Number.isSafeInteger(bytes)&&bytes>=0&&bytes<=(highQuality?12:8)*1024*1024){
-        return bytes?{...creative,src:root+'/media'+suffix,mediaWidth:1080,mediaHeight:1920}:null;
+        return bytes?{...creative,src:root+(compact?'/compact':'/media')+suffix,mediaWidth:1080,mediaHeight:1920}:null;
       }
     }catch(_){}
   }
+  if(compact)return null;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
   try{
     const response=await fetch(root+'/manifest'+suffix,{signal:controller.signal,mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});
@@ -685,7 +686,20 @@ function prepareAdVideo(creative){
   if(!renditionId(creative.campaignId)||!renditionId(creative.creativeId)||!Number.isFinite(creative.duration))return prepareAdVideoSource(creative);
   let cancelled=false,active=null;
   const promise=(async()=>{
-    const high=preferHighAdQuality(navigator.connection||navigator.mozConnection||navigator.webkitConnection);
+    const network=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+    const high=preferHighAdQuality(network);
+    const slow=network?.saveData||['slow-2g','2g','3g'].includes(network?.effectiveType)||
+      (Number.isFinite(network?.downlink)&&network.downlink<2.6);
+    if(slow&&creative.profiles?.compact){
+      const compact=await resolveAdVideoRendition(creative,false,true);
+      if(cancelled)return null;
+      if(compact){
+        active=prepareAdVideoSource(compact,true,9500);
+        const node=await active.promise;
+        if(cancelled)return null;
+        if(node)return node;
+      }
+    }
     // Ambas copias deben ser 1080 × 1920. Un navegador sin datos de red
     // intenta primero la copia de mayor calidad. Solo se descarga una a la vez.
     const lightPromise=resolveAdVideoRendition(creative);

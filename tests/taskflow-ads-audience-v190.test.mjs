@@ -308,6 +308,8 @@ test("Copias de la selección solo corresponden al original exacto y al servicio
  const ad={src,campaignId:"cmp123",creativeId:"ad123",duration:12,profiles:{sourceHash,hq:8100000,light:2800000}};
  const copy=await ctx.resolveAdVideoRendition(ad,true);
  assert.equal(copy.mediaWidth,1080);assert.equal(copy.mediaHeight,1920);
+ const lite=await ctx.resolveAdVideoRendition({...ad,profiles:{sourceHash,light:3000000,compact:1400000}},false,true);
+ assert.match(lite.src,/rendition-v1215\/compact\/cmp123\/ad123$/);
  assert.match(copy.src,/rendition-v1216\/media\/cmp123\/ad123$/);
  assert.equal(await ctx.resolveAdVideoRendition({...ad,src:"https://example.test/edited.mp4"},true),null);
  assert.equal(await ctx.resolveAdVideoRendition({...ad,profiles:{sourceHash,hq:0}},true),null);
