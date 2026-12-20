@@ -1,7 +1,8 @@
 name: TaskFlow ADS - real optimized playback verification
 on:
+  workflow_dispatch:
   push:
-    branches: ['fix/ads-v12-15-paid-entry-priority']
+    branches: [main]
     paths: ['.github/workflows/taskflow-ads-rendition-playback-v1215.yml','tests/taskflow-ads-rendition-live-v1215.mjs']
 permissions:
   contents: read
@@ -15,5 +16,4 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.51.1
-      - run: npx playwright install --with-deps chromium
       - run: node tests/taskflow-ads-rendition-live-v1215.mjs
