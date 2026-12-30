@@ -76,7 +76,7 @@ jobs:
           assert.ok(adsRuntime.includes('img.naturalWidth === WIDTH*2')&&adsRuntime.includes('v.videoWidth === WIDTH*2'),'Anuncios HD 2x no admitidos');
           assert.ok(!live.includes("let stamp=Number(get('tf_audio_reset_device_t34'))"),'Reinicio diario confundido con reinicio manual');
           assert.ok(live.includes('taskflow-v58-stability.js'),'Protección diaria no cargada');
-          assert.ok(live.includes('function installSharedRoutineLayout()')&&live.includes('tfSharedRoutineLayoutV156')&&live.includes('headExtras+routineStyle')&&live.includes('headExtras:(window.__tfEntryCover'),'La vista común de rutinas debe inyectarse en el documento final');
+          assert.ok(live.includes('function installSharedRoutineLayout()')&&live.includes('tfSharedRoutineLayoutV156')&&live.includes('headExtras+routineStyle')&&live.includes("headExtras:(window.__tfPwaHead||'')+(window.__tfEntryCover||'')"),'La vista común de rutinas debe inyectarse en el documento final');
           for(const k of ['tf21-legal','tf32-socrates','tf33-machiavelli'])assert.ok(live.includes(k),'Falta rutina '+k);
           assert.ok(adsRuntime.includes('const REQUIRED_TAPS = 10;')&&adsRuntime.includes('taskflow_interaction_ad_count_v160'),'Los clics publicitarios deben acumularse en grupos de diez');
           assert.ok(!adsRuntime.includes('taskflow_entry_ad_completed_session')&&read('t57/runtime-19.txt').includes('taskflow-ads-runtime-v157.js'),'El anuncio de ingreso debe activarse en cada apertura');
@@ -150,6 +150,9 @@ jobs:
           assert.ok(!paypalClient.includes('EG2DrW3o')&&!paypalServer.includes('EG2DrW3o'),'Se filtró una credencial de PayPal');
           console.log('OK: núcleo, carga T57, autenticación, protección, ADS HD, PayPal Live preparado y',assets.length,'archivos offline.');
           NODE
+
+      - name: Verificar instalacion PWA y preservacion del ingreso
+        run: node tests/taskflow-pwa-install.test.mjs
 
       - name: Probar reinicio regional a medianoche y cargador
         run: |
