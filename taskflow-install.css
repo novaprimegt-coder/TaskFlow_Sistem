@@ -1,0 +1,16 @@
+#tfInstallCard{position:fixed;z-index:2147483000;right:max(14px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));width:min(360px,calc(100vw - 28px));box-sizing:border-box;color:#f7fbff;background:linear-gradient(145deg,#10233a,#07101d 76%);border:1px solid #2c677c;border-radius:20px;padding:17px;box-shadow:0 16px 44px #0009;font:14px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left;isolation:isolate;animation:tfInstallAppear .22s ease-out}
+#tfInstallCard[hidden]{display:none!important}
+#tfInstallCard *{box-sizing:border-box}
+#tfInstallCard .tfInstallIntro{display:flex;gap:12px;align-items:center;padding-right:25px}
+#tfInstallCard .tfInstallIcon{width:48px;height:48px;border-radius:13px;border:1px solid #36647a;object-fit:cover;flex-shrink:0}
+#tfInstallCard .tfInstallTag{display:block;font-size:10px;font-weight:800;letter-spacing:.12em;color:#64e8f3;text-transform:uppercase;margin-bottom:2px}
+#tfInstallCard .tfInstallTitle{margin:0;font-size:17px;font-weight:800;color:#fff;line-height:1.2}
+#tfInstallCard .tfInstallCopy{color:#c7d7e5;margin:12px 0;font-size:13px;line-height:1.5}
+#tfInstallCard button{font:700 14px system-ui,-apple-system,"Segoe UI",sans-serif;cursor:pointer;min-height:44px;touch-action:manipulation}
+#tfInstallCard .tfInstallPrimary{width:100%;border:0;border-radius:11px;background:linear-gradient(105deg,#70f4ee,#39c1e6);color:#041521;padding:11px 14px;display:flex;justify-content:center;align-items:center;gap:8px}
+#tfInstallCard .tfInstallPrimary svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tfInstallCard .tfInstallClose{position:absolute;right:8px;top:6px;width:44px;border:0;background:transparent;color:#c7d7e5;font-size:22px;border-radius:10px}
+#tfInstallCard button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#tfInstallCard .tfInstallPrimary:disabled{opacity:.65;cursor:default}
+@keyframes tfInstallAppear{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#tfInstallCard{animation:none}}
