@@ -1,7 +1,7 @@
 /* TaskFlow: disponibilidad sin conexión. Solo se guardan archivos públicos,
    nunca respuestas privadas de Firebase, contraseñas ni datos de usuarios. */
 'use strict';
-const SHELL_CACHE='taskflow-offline-shell-t164-registro-v216-ads-drive-v12-28-gt8-signup217-ui218-live1236';
+const SHELL_CACHE='taskflow-offline-shell-t164-registro-v216-ads-drive-v12-28-gt8-signup217-ui218-live1236-security1';
 const RUNTIME_CACHE='taskflow-offline-runtime-t139-registro-v216-ads-drive-v12-28-gt8-signup217-ui218-live1236';
 const MEDIA_CACHE='taskflow-offline-media-v130104';
 const SDK_CACHE='taskflow-offline-sdk-firebase-12.18.0';
@@ -16,6 +16,12 @@ const SDK_FILES=[
 const base=self.registration.scope;
 const keyFor=path=>new URL(path,base).href;
 const staticKeys=new Set(APP_FILES.map(path=>new URL(path,base).pathname));
+// Solo el inicio de TaskFlow puede leer o reemplazar su HTML sin conexión.
+const shellPaths=new Set([new URL('./',base).pathname,new URL('index.html',base).pathname]);
+function publicCacheable(response){
+ const policy=response.headers.get('Cache-Control')||'';
+ return !/(?:^|,)\s*(?:private|no-store)\b/i.test(policy);
+}
 const mediaKeys=new Set(MEDIA_FILES.map(path=>new URL(path,base).pathname));
 const sdkKeys=new Set(SDK_FILES);
 const runtimePattern=/\/t57\/runtime-(?:0\d|1\d|2[0-4])\.txt$/;
@@ -23,7 +29,7 @@ async function store(cache,path){
  const url=keyFor(path);
  const response=await fetch(new Request(url,{cache:'reload',credentials:'same-origin'}));
  if(!response.ok)throw new Error('No se pudo preparar: '+path+' ('+response.status+')');
- await cache.put(url,response);
+ if(publicCacheable(response))await cache.put(url,response);
 }
 async function prepareShell(){
  const cache=await caches.open(SHELL_CACHE);
@@ -52,7 +58,7 @@ async function prepareOptional(){
    try{
      if(await sdk.match(url))continue;
      const response=await fetch(new Request(url,{mode:'no-cors',credentials:'omit',cache:'reload'}));
-     if(response.ok||response.type==='opaque')await sdk.put(url,response);
+     if((response.ok||response.type==='opaque')&&publicCacheable(response))await sdk.put(url,response);
    }catch(e){console.warn('TaskFlow: SDK no guardado para uso offline',e)}
  }
 }
@@ -90,8 +96,11 @@ async function navigation(request){
  try{
    const response=await fetch(request,{cache:'no-store',signal:controller.signal});
    if(response&&response.ok){
-     const copy=response.clone();
-     try{await cache.put(keyFor('index.html'),copy)}catch(_){/* priorizar la navegación */}
+     const finalUrl=new URL(response.url||request.url);
+     if(finalUrl.origin===self.location.origin&&shellPaths.has(finalUrl.pathname)&&publicCacheable(response)){
+       const copy=response.clone();
+       try{await cache.put(keyFor('index.html'),copy)}catch(_){/* priorizar la navegación */}
+     }
      return response;
    }
  }catch(_){/* sin Internet o red lenta */}
@@ -108,7 +117,7 @@ async function coreLoaderNetworkFirst(request,url){
  try{
    const fresh=await fetch(new Request(url.href,{cache:'no-store',credentials:'same-origin',signal:ctl.signal}));
    if(fresh&&fresh.ok){
-     try{await cache.put(key,fresh.clone())}catch(_){}
+     if(publicCacheable(fresh))try{await cache.put(key,fresh.clone())}catch(_){}
      return fresh;
    }
  }catch(_){}
@@ -122,7 +131,7 @@ async function adsBridgeNetworkFirst(request,url){
  const ctl=new AbortController();const timeout=setTimeout(()=>ctl.abort(),5500);
  try{
   const fresh=await fetch(new Request(url.href,{cache:'no-store',credentials:'same-origin',signal:ctl.signal}));
-  if(fresh&&fresh.ok){try{await cache.put(key,fresh.clone())}catch(_){}return fresh}
+  if(fresh&&fresh.ok){if(publicCacheable(fresh))try{await cache.put(key,fresh.clone())}catch(_){}return fresh}
  }catch(_){}
  finally{clearTimeout(timeout)}
  return await cache.match(key,{ignoreSearch:true})||Response.error();
@@ -138,7 +147,7 @@ async function freshStaticResource(request,url,event){
  try{
   const fresh=await fetch(request,{cache:'no-cache',signal:controller.signal});
   if(fresh&&fresh.ok&&fresh.type!=='opaque'){
-   try{event.waitUntil(cache.put(key,fresh.clone()).catch(()=>{}))}catch(_){}
+   if(publicCacheable(fresh))try{event.waitUntil(cache.put(key,fresh.clone()).catch(()=>{}))}catch(_){}
    return fresh;
   }
  }catch(_){}
@@ -172,7 +181,7 @@ async function cachedResource(request,cacheName,url){
  }
  const response=await fetch(request);
  if(response.ok||response.type==='opaque'){
-   try{await cache.put(key,response.clone())}catch(_){/* cuota o almacenamiento desactivado */}
+   if(publicCacheable(response))try{await cache.put(key,response.clone())}catch(_){/* cuota o almacenamiento desactivado */}
  }
  return response;
 }
@@ -202,7 +211,7 @@ async function runtimeResource(request,url,event){
    if(fresh&&fresh.ok){
      const oldTag=saved&&(saved.headers.get('etag')||saved.headers.get('last-modified'));
      const newTag=fresh.headers.get('etag')||fresh.headers.get('last-modified');
-     if(!exact||!oldTag||!newTag||oldTag!==newTag){
+     if(publicCacheable(fresh)&&(!exact||!oldTag||!newTag||oldTag!==newTag)){
        try{event.waitUntil(cache.put(key,fresh.clone()).catch(()=>{}));}catch(_){}
      }
      return fresh;
@@ -213,7 +222,7 @@ async function runtimeResource(request,url,event){
 }
 self.addEventListener('fetch',event=>{
  const request=event.request;
- if(request.method!=='GET')return;
+ if(request.method!=='GET'||request.headers.has('Authorization'))return;
  const url=new URL(request.url);
  if(url.origin===self.location.origin){
    if(!url.href.startsWith(base))return;
@@ -221,7 +230,9 @@ self.addEventListener('fetch',event=>{
      event.respondWith(runtimeResource(request,url,event));return;
    }
    if(request.mode==='navigate'){
-     event.respondWith(navigation(request));return;
+     if(shellPaths.has(url.pathname))event.respondWith(navigation(request));
+     // Otros documentos utilizan la red normalmente y no contaminan la copia del inicio.
+     return;
    }
    if(staticKeys.has(url.pathname)){
      if(url.pathname===new URL('taskflow-ads-bridge.js',base).pathname){
