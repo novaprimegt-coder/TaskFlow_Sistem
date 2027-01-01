@@ -15,7 +15,7 @@ const css=`
 #tfNewYear2027 .ny-card{position:relative;isolation:isolate;width:min(100%,600px);max-height:100%;overflow:auto;border-radius:28px;border:1px solid #86baff70;box-shadow:0 32px 100px #000b,0 0 60px #4177ff25;background:radial-gradient(ellipse at 50% 12%,#233f79 0%,#101a3c 36%,#070d24 78%);text-align:center;padding:17px clamp(18px,5vw,46px) 30px;animation:tfNewYearEnter .6s cubic-bezier(.16,1,.3,1) both;scrollbar-width:thin}
 #tfNewYear2027 .ny-close{position:absolute;right:14px;top:14px;z-index:4;width:46px;height:46px;border:1px solid #b0c7ff66;border-radius:50%;background:#09142cdb;color:#eaf3ff;display:grid;place-items:center;padding:0;font-size:29px;line-height:1;font-weight:300;cursor:pointer}
 #tfNewYear2027 button:focus-visible{outline:3px solid #f6d18a;outline-offset:4px}
-#tfNewYear2027 .ny-brand{position:relative;z-index:3;display:inline-flex;gap:8px;align-items:center;letter-spacing:.18em;color:#d8eaff;font-size:11px;font-weight:800;text-transform:uppercase;margin:10px 0 0}
+#tfNewYear2027 .ny-brand{position:relative;z-index:3;display:inline-flex;gap:7px;align-items:center;justify-content:center;letter-spacing:.15em;color:#d8eaff;font-size:clamp(9px,2.5vw,11px);font-weight:800;text-transform:uppercase;margin:12px 45px 2px}
 #tfNewYear2027 .ny-brand::before{content:"";width:8px;height:8px;border-radius:50%;background:#68e7ff;box-shadow:0 0 15px #68e7ff}
 #tfNewYear2027 .ny-illustration{display:block;width:min(100%,460px);margin:-5px auto -10px;height:auto;overflow:visible}
 #tfNewYear2027 .ny-orbit{transform-origin:200px 105px;animation:tfNYOrbit 19s linear infinite}
