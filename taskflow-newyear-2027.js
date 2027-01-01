@@ -60,6 +60,34 @@ function render(){
  close.addEventListener('click',dismiss);el.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();dismiss()}else if(e.key==='Tab'){e.preventDefault();close.focus()}});
  document.body.appendChild(el);close.focus({preventScroll:true});
 }
+const optId='tfNY2027OptIn',optKey='taskflow_newyear_2027_opt_dismissed';
+function removeOpt(){document.getElementById(optId)?.remove()}
+function updateOpt(){
+ if(blockers()||!('Notification' in window)||Notification.permission!=='default'||state.optDismissed||get(optKey)||!('serviceWorker' in navigator)||typeof Notification.requestPermission!=='function'){removeOpt();return}
+ if(document.getElementById(optId))return;
+ if(!document.getElementById('tfNY2027OptStyle')){const style=document.createElement('style');style.id='tfNY2027OptStyle';style.textContent=`
+#tfNY2027OptIn{position:fixed;z-index:2147480000;top:calc(76px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(calc(100% - 26px),360px);display:grid;grid-template-columns:34px 1fr 30px;gap:10px;align-items:center;padding:12px;border:1px solid #8bcaff55;border-radius:18px;background:linear-gradient(140deg,#112346,#08172d);box-shadow:0 8px 32px #0008;color:#f8faff;font:13px/1.4 system-ui,sans-serif}
+#tfNY2027OptIn *{box-sizing:border-box}
+#tfNY2027OptIn .ny-bell{display:grid;place-items:center;width:34px;height:34px;border-radius:12px;background:#e8c77520;color:#ffd991}
+#tfNY2027OptIn .ny-bell svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8}
+#tfNY2027OptIn strong{font-size:13px;color:#fff;display:block}
+#tfNY2027OptIn small{display:block;font-size:11px;color:#b9cbe7;margin:2px 0 7px}
+#tfNY2027OptIn button{cursor:pointer;font:700 12px system-ui,sans-serif;min-height:38px;border:1px solid #87bde5;border-radius:10px;background:#1a4164;color:#effbff;padding:5px 12px}
+#tfNY2027OptIn button:focus-visible{outline:3px solid #ffe29e;outline-offset:2px}
+#tfNY2027OptIn button.ny-opt-close{font-size:22px;padding:0;min-width:30px;align-self:start;background:transparent;border:none;color:#d2e6ff}
+`;document.head.append(style)}
+ const el=document.createElement('aside');el.id=optId;el.setAttribute('aria-label','Aviso de Año Nuevo');
+ el.innerHTML='<span class="ny-bell" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-2 8-2 8h16s-2-1-2-8M9 20h6"/></svg></span><div><strong>¡Recibe el aviso de Año Nuevo!</strong><small>A medianoche, con TaskFlow abierto.</small><button type="button" class="ny-opt-enable">Activar aviso</button></div><button type="button" class="ny-opt-close" aria-label="Cerrar invitación">×</button>';
+ el.querySelector('.ny-opt-close').addEventListener('click',()=>{state.optDismissed=true;set(optKey);removeOpt()});
+ el.querySelector('.ny-opt-enable').addEventListener('click',async()=>{
+  // La solicitud del navegador solo se realiza como respuesta directa a este clic.
+  if(Notification.permission!=='default'||state.optRequesting)return;
+  state.optRequesting=true;
+  try{await Notification.requestPermission()}catch(_){/* no forzar permiso ni repetir */}
+  finally{state.optRequesting=false;state.optDismissed=true;set(optKey);removeOpt();tick()}
+ });
+ document.body.appendChild(el);
+}
 async function nativeNotice(now){
  if(now>=NOTICE_END||state.notified||state.sending||get(noticeKey)||!('Notification' in window)||Notification.permission!=='granted'||!('serviceWorker' in navigator))return;
  state.sending=true;
@@ -72,7 +100,8 @@ function tick(){
  if(generation!==state.generation)return;
  clearTimeout(state.timer);
  const now=Date.now();
- if(now<START){remove();state.timer=setTimeout(tick,Math.min(START-now,21600000));return;}
+ if(now<START){remove();updateOpt();state.timer=setTimeout(tick,Math.min(START-now,1000));return;}
+ removeOpt();
  if(now>=END){remove();return;}
  if(!blockers(true))void nativeNotice(now);
  if(state.dismissed||get(seenKey)||blockers())remove();else render();
